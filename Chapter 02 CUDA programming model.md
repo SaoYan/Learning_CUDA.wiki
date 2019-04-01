@@ -10,6 +10,8 @@
 - [Organizing Parllel Threads](#organizing-parllel-threads)
   - [Indexing matrices with blocks and threads](#indexing-matrices-with-blocks-and-threads)
   - [Case study: matrix addition](#case-study-matrix-addition)
+- [Managing devices](#managing-devices)
+  - [](#)
 
 <h1>CUDA programming model</h1>   
 
@@ -166,6 +168,11 @@ int idx = iy * nx + ix;
 ![](asset/ch2_9.png)  
 
 ```
+dim3 block(16, 16);
+dim3 grid((nx + block.x - 1) / block.x, (ny + block.y - 1) / block.y);
+```
+
+```
 __global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, const int ny) {
     int ix = threadIdx.x + blockIdx.x * blockDim.x;
     int iy = threadIdx.y + blockIdx.y * blockDim.y;
@@ -218,3 +225,7 @@ __global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, co
 * Changing execution configurations affects performance.  
 * For a given kernel, trying different grid and block dimensions may yield better performance.  
 (In Chapter 3, you will learn more about what causes these issues from a hardware perspective.)  
+
+## Managing devices  
+
+### 
