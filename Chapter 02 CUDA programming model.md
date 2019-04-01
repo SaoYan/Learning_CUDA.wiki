@@ -1,8 +1,11 @@
 - [GPU memory and threads](#gpu-memory-and-threads)
   - [API for GPU memory op](#api-for-gpu-memory-op)
   - [GPU thread hierarchy abstraction and memory structure](#gpu-thread-hierarchy-abstraction-and-memory-structure)
+- [CUDA kernel funcions](#cuda-kernel-funcions)
   - [Writing CUDA kernel](#writing-cuda-kernel)
   - [Lauching CUDA kernel](#lauching-cuda-kernel)
+  - [Debugging tricks](#debugging-tricks)
+  - [Timing the kernal](#timing-the-kernal)
 
 <h1>CUDA programming model</h1>   
 
@@ -29,6 +32,8 @@
   * ID of block and thread: two built-in variables **blockIdx** and **threadIdx** (data type **uint3**)
   * [How to compute the global thread index whintin kernel?](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf)  
 
+## CUDA kernel funcions
+
 ### Writing CUDA kernel
 
 * function types in CUDA
@@ -50,7 +55,6 @@ Example: adding two vector together
 C function:
 ```
 void sumArraysOnHost(float *A, float *B, float *C, const int N) {
-    // here N is a variable number argument, which is not support in CUDA kernel
     for (int i = 0; i < N; i++) {
         C[i] = A[i] + B[i];
     }
@@ -78,3 +82,9 @@ kernel_name<<<grid, block>>>(args...)
 
 * A kernal call is asynchronous w.r.t the host thread; but we can but we can force the host to wait for the kernel to complete by calling **cudaDeviceSynchronize()**  
 * Some CUDA run-time APIs are implicitly synchronized. For example **cudaMemcpy()**: data copy starts after all previous kernel calls are completed; the host must wait for the copy to complete
+
+### Debugging tricks  
+
+![](asset/ch2_6.png)  
+
+### Timing the kernal
