@@ -120,7 +120,7 @@ For example, running *nvprof ./sumVectorsOnDevice* gives the following outputs:
                     0.00%     688ns         1     688ns     688ns     688ns  cudaConfigureCall
 ```
 
-For HPC workloads, it is important to understand the compute to communication ratio in a program.  
+For HPC workloads, it is important to understand the **compute to communication ratio** in a program.  
 * If your application spends more time computing than transferring data, then it may be possible to **overlap computation with communication and completely hide the latency associated with transferring data** (more details in Chapter 6).  
 * If your application spends less time computing than transferring data, it is important to minimize the transfer between the host and device.  
 
