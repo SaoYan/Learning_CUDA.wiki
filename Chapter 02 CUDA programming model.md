@@ -14,10 +14,10 @@
 
 * Thread abstration: grid of blocks & block of threads  
   * Grid: contains all threads spawned by *a single kernal launch*.  
-  * Block: contains a group if threads that can cooperate with each other. (threads in different blocks cannot communicate)
+  * Block: contains a group if threads that can cooperate with each other. (threads in different blocks cannot communicate) 
+![](asset/ch2_2.png)  
+
 * Memory structure  
   * Shared memory: each block has its *shared memory*; can be accessed by threads within kernel  
   * Global memory: all threads in a grid share the same *global memory*.  
-
-![](asset/ch2_2.png)  
 ![](asset/ch2_3.png)  
