@@ -21,3 +21,8 @@
   * Shared memory: each block has its *shared memory*; can be accessed by threads within kernel  
   * Global memory: all threads in a grid share the same *global memory*.  
 ![](asset/ch2_3.png)  
+
+* access block/thread within kernel  
+  * Dimension of grid and block: two built-in variables **gridDim** and **blockDim** (data type **dim3**)
+  * ID of block and thread: two built-in variables **blockIdx** and **threadIdx** (data type **uint3**)
+  * [How to compute the global thread index whintin kernel?]()  
