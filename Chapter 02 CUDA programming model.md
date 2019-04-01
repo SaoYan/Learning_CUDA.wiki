@@ -5,7 +5,8 @@
   - [Writing CUDA kernel](#writing-cuda-kernel)
   - [Lauching CUDA kernel](#lauching-cuda-kernel)
   - [Debugging tricks](#debugging-tricks)
-  - [Timing the kernal](#timing-the-kernal)
+  - [Timing the kernal with nvprof](#timing-the-kernal-with-nvprof)
+  - [Understanding theoretical limits](#understanding-theoretical-limits)
 
 <h1>CUDA programming model</h1>   
 
@@ -87,4 +88,52 @@ kernel_name<<<grid, block>>>(args...)
 
 ![](asset/ch2_6.png)  
 
-### Timing the kernal
+### Timing the kernal with nvprof  
+
+```
+nvprof [nvprof_args] <application> [application_args]
+```
+
+For example, running *nvprof ./sumVectorsOnDevice* gives the following outputs:  
+
+```
+==5846== Profiling application: ./sumVectorsOnDevice
+==5846== Profiling result:
+            Type  Time(%)      Time     Calls       Avg       Min       Max  Name
+ GPU activities:   63.85%  174.39ms         2  87.194ms  87.103ms  87.285ms  [CUDA memcpy HtoD]
+                   32.90%  89.840ms         1  89.840ms  89.840ms  89.840ms  [CUDA memcpy DtoH]
+                    3.25%  8.8738ms         1  8.8738ms  8.8738ms  8.8738ms  sumArraysOnDevice(float*, float*, float*, int)
+      API calls:   51.08%  264.39ms         3  88.129ms  87.172ms  89.922ms  cudaMemcpy
+                   27.18%  140.66ms         3  46.886ms  681.16us  139.27ms  cudaMalloc
+                   16.90%  87.469ms         1  87.469ms  87.469ms  87.469ms  cudaDeviceReset
+                    2.68%  13.886ms         3  4.6288ms  677.44us  6.9015ms  cudaFree
+                    1.73%  8.9369ms         1  8.9369ms  8.9369ms  8.9369ms  cudaDeviceSynchronize
+                    0.17%  872.99us        94  9.2870us     508ns  376.16us  cuDeviceGetAttribute
+                    0.16%  814.02us         1  814.02us  814.02us  814.02us  cudaGetDeviceProperties
+                    0.08%  402.53us         1  402.53us  402.53us  402.53us  cuDeviceTotalMem
+                    0.02%  115.16us         1  115.16us  115.16us  115.16us  cuDeviceGetName
+                    0.00%  20.226us         1  20.226us  20.226us  20.226us  cudaLaunch
+                    0.00%  15.084us         1  15.084us  15.084us  15.084us  cudaSetDevice
+                    0.00%  6.6440us         3  2.2140us     495ns  3.3310us  cuDeviceGetCount
+                    0.00%  4.3270us         2  2.1630us     992ns  3.3350us  cuDeviceGet
+                    0.00%     827ns         4     206ns     108ns     378ns  cudaSetupArgument
+                    0.00%     688ns         1     688ns     688ns     688ns  cudaConfigureCall
+```
+
+For HPC workloads, it is important to understand the compute to communication ratio in a program.  
+* If your application spends more time computing than transferring data, then it may be possible to **overlap computation with communication and completely hide the latency associated with transferring data** (more details in Chapter 6).  
+* If your application spends less time computing than transferring data, it is important to minimize the transfer between the host and device.  
+
+### Understanding theoretical limits   
+
+While performing application optimization, it is important to determine how your application compares to theoretical limits. Counters collected from *nvprof* can help you derive instruction and memory throughput for your application. If you compare application measured values to *theoretical peak values*, you can determine **if your application is limited by arithmetic or by memory bandwidth**. Theoretical ratios can be derived as follows using Tesla K10 as an example:  
+
+* Tesla K10 Peak Single Precision FLOPS:  
+> 745 MHz core clock * 2 GPUs/board * (8 multiprocessors * 192 fp32 cores/ multiprocessor) * 2 ops/cycle = 4.58 TFLOPS  
+* Tesla K10 Peak Memory Bandwidth:  
+> 2 GPUs/board * 256 bit * 2500 MHz mem-clock * 2 DDR / 8 bits/ byte = 320 GB/s
+* Ratio of instruction/bytes:  
+> 4.58 TFLOPS / 320 GB/s yields 13.6 instructions/1 byte  
+
+This means: for Tesla K10, if your application issues **more than 13.6 instructions for every byte accessed**, then your application is bound by arithmetic performance.  
+(Note: Most HPC workloads are bound by memory bandwidth.)  
