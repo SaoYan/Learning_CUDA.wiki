@@ -1,12 +1,15 @@
 - [GPU memory and threads](#gpu-memory-and-threads)
   - [API for GPU memory op](#api-for-gpu-memory-op)
   - [GPU thread hierarchy abstraction and memory structure](#gpu-thread-hierarchy-abstraction-and-memory-structure)
-- [CUDA kernel funcions](#cuda-kernel-funcions)
+- [CUDA kernel](#cuda-kernel)
   - [Writing CUDA kernel](#writing-cuda-kernel)
   - [Lauching CUDA kernel](#lauching-cuda-kernel)
   - [Debugging tricks](#debugging-tricks)
   - [Timing the kernal with nvprof](#timing-the-kernal-with-nvprof)
   - [Understanding theoretical limits](#understanding-theoretical-limits)
+- [Organizing Parllel Threads](#organizing-parllel-threads)
+  - [Indexing matrices with blocks and threads](#indexing-matrices-with-blocks-and-threads)
+  - [Case study: matrix addition](#case-study-matrix-addition)
 
 <h1>CUDA programming model</h1>   
 
@@ -33,7 +36,7 @@
   * ID of block and thread: two built-in variables **blockIdx** and **threadIdx** (data type **uint3**)
   * [How to compute the global thread index whintin kernel?](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf)  
 
-## CUDA kernel funcions
+## CUDA kernel
 
 ### Writing CUDA kernel
 
@@ -137,3 +140,81 @@ While performing application optimization, it is important to determine how your
 
 This means: for Tesla K10, if your application issues **more than 13.6 instructions for every byte accessed**, then your application is bound by arithmetic performance.  
 (Note: Most HPC workloads are bound by memory bandwidth.)  
+
+## Organizing Parllel Threads  
+
+### Indexing matrices with blocks and threads
+
+Thread and block index --> Coordinate in the matrix --> Offset in linear global memory  
+* Thread and block index --> Coordinate in the matrix
+```
+int ix = threadIdx.x + blockIdx.x * blockDim.x;
+int iy = threadIdx.y + blockIdx.y * blockDim.y;
+```
+
+* Coordinate in the matrix --> Offset in linear global memory  
+```
+int idx = iy * nx + ix;
+```
+
+![](asset/ch2_7.png)  
+![](asset/ch2_8.png)  
+
+### Case study: matrix addition
+
+* 2D Grid and 2D Blocks  
+![](asset/ch2_9.png)  
+
+```
+__global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, const int ny) {
+    int ix = threadIdx.x + blockIdx.x * blockDim.x;
+    int iy = threadIdx.y + blockIdx.y * blockDim.y;
+    if (ix < nx && iy < ny)  {
+        int idx = iy * nx + ix;
+        C[idx] = A[idx] + B[idx];
+    }
+}
+```
+
+* 1D Grid and 1D Blocks
+![](asset/ch2_10.png)  
+
+```
+dim3 block(32);
+dim3 grid((nx + block.x-1) / block.x,1);
+```
+
+```
+__global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, const int ny) {
+    int ix = threadIdx.x + blockIdx.x * blockDim.x;
+    if (ix < nx) {
+        for (int iy = 0; iy < ny; iy++) {
+            int idx = iy * nx + ix;
+            C[idx] = A[idx] + B[idx];
+        }
+    }
+}
+```
+
+* 2D Grid and 1D Blocks
+![](asset/ch2_11.png)  
+
+```
+dim3 block(32);
+dim3 grid((nx + block.x - 1) / block.x, ny);
+```
+
+```
+__global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, const int ny) {
+    int ix = threadIdx.x + blockIdx.x * blockDim.x;
+    int iy = blockIdx.y;
+    if (ix < nx && iy < ny)  {
+        int idx = iy * nx + ix;
+        C[idx] = A[idx] + B[idx];
+    }
+}
+```
+
+* Changing execution configurations affects performance.  
+* For a given kernel, trying different grid and block dimensions may yield better performance.  
+(In Chapter 3, you will learn more about what causes these issues from a hardware perspective.)  
