@@ -17,6 +17,13 @@
 
 <h1>CUDA programming model</h1>   
 
+CUDA programming structure  
+* allocate GPU mem  
+* copy data from CPU to GPU  
+* invode CUDA kernel  
+* copy data from GPU back to CPU  
+* destroy GPU mem  
+
 ## GPU memory and threads
 
 ### API for GPU memory op  

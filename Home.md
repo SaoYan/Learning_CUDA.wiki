@@ -1,16 +1,6 @@
 # Learning CUDA - Personal Notes
 
-CUDA programming structure  
-* allocate GPU mem  
-* copy data from CPU to GPU  
-* invode CUDA kernel  
-* copy data from GPU back to CPU  
-* destroy GPU mem  
+Following the content of the book *Cheng, J., Grossman, M. and McKercher, T., 2014. *Professional Cuda C Programming.* John Wiley & Sons.*.  
 
-Terms  
-* host: CPU + its mem (host mem)  
-* device: GPU + its mem (device mem)  
-* unified mem: since CUDA 6; get access to both CPU and GPU mem using one single pointer  
-* kernel: the code called from CPU and running on GPU; developers express kernels as a sequential program  
-
-
+* [Chapter 2 - CUDA programming model](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-02-CUDA-programming-model)  
+* [Chapter 3 - CUDA execution model](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model)  
