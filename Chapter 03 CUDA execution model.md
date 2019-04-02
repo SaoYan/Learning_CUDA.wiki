@@ -2,6 +2,10 @@
 - [Profile-driven optimization](#profile-driven-optimization)
   - [Overview](#overview)
   - [Profile tools](#profile-tools)
+- [Understanding wrap execution](#understanding-wrap-execution)
+  - [Overview](#overview-1)
+  - [Wrap divergence](#wrap-divergence)
+  - [Resource partitioning](#resource-partitioning)
 
 <h1>CUDA execution model</h1>   
 
@@ -78,3 +82,89 @@ To identify the performance bottleneck of a kernel, it is important to **choose 
 3. NVIDIA Nsight Compute & NVIDIA Nsight Systems  
 
 Visual Profiler and nvprof will be deprecated in a future CUDA release. It is recommended to use next-generation tools [NVIDIA Nsight Compute](https://developer.nvidia.com/nsight-compute) for GPU profiling and [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems) for GPU and CPU sampling and tracing.  
+
+## Understanding wrap execution  
+
+### Overview
+
+Warps are the basic unit of execution in an SM. When you launch a grid of thread blocks, the thread blocks in the grid are distributed among SMs. Once a thread block is scheduled to an SM, threads in the thread block are further partitioned into warps. A warp consists of 32 consecutive threads and all threads in a warp are executed in Single Instruction Multiple Thread (SIMT) fashion; that is, all threads execute the same instruction, and each thread carries out that operation on its own private data.  
+![](asset/ch3_6.png)  
+
+Thread blocks can be configured to be one-, two-, or three-dimensional. However, **from the hardware perspective, all threads are arranged one-dimensionally**. Each thread has a unique ID in a block. ([computing global thread index](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf))  
+
+A wrap is never splited between different thread blocks. If thread block size is not an even multiple of warp size, some threads in the last warp are left inactive, but **they still consume SM resources**, such as registers.   
+For example: a two-dimensional thread block with 40 threads in the x dimension and 2 threads in the y dimension  
+![](asset/ch3_7.png)  
+
+### Wrap divergence  
+
+1. Introduction  
+Consider the following statement within a kernel:   
+
+```
+if (cond) {
+    ...
+}
+else {
+    ...
+}
+```
+
+Suppose for 16 threads in a warp executing this code, cond is true, but for the other 16 cond is false. Then half of the warp will need to execute the instructions in the if block, and the other half will need to execute the instructions in the else block. This is called "warp divergence"
+
+**Warp divergence**: threads in **the same warp** executing **different instructions**.  
+* Warp divergence can cause significantly degraded performance!  
+* Different conditional values in **different warps** do not cause warp divergence.  
+
+Q: What if we must need conditional statement within a kernel?  
+A: Since warp assignment of threads in a thread block is deterministic, it may be possible (though not trivial, depending on the algorithm) to partition data in such a way as to ensure all threads in the same warp take the same control path in an application.  
+
+2. Case study  
+
+Case 1: The following code is a poor partitioning of data with an even and odd threads approach, causing warp divergence.   
+
+```
+__global__ void myKernel(float *c) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    float a = 0.0f, b = 0.0f;
+    if (idx % 2 == 0) a = 100.0f;
+    else              b = 200.0f;
+    c[idx] = a + b;
+}
+```
+
+Case 2: interleaving data using a warp approach (instead of a thread approach). The condition *(tid/warpSize)%2==0* forces the branch granularity to be a multiple of warp size; the even warps take the if clause, and the odd warps take the else clause.  
+
+```
+__global__ void myKernel(float *c) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    float a = 0.0f, b = 0.0f;
+    if ((idx / wrapSize) % 2 == 0) a = 100.0f;
+    else                           b = 200.0f;
+    c[idx] = a + b;
+}
+```
+
+3. Overserve wrap divergence using profile  
+
+We can observe warp divergence by using the *nvprof* profiler to collect metrics from the GPU   
+**Branch Efficiency**: the ratio of NON-divergent branches to total branches   
+
+```
+nvprof --metrics branch_efficiency ./simpleDivergence
+```
+
+We can also obtain the event counters for branch and divergent branch:
+
+```
+nvprof --events branch,divergent_branch ./simpleDivergence
+```
+
+4. nvcc compiler can automatically optimize branch divergence for short conditional code segments ("short" means the number of instructions in the body of conditional statement is less than a certain threshold).  
+
+We can force nvcc to not optimize the kernel:   
+```
+nvcc -g -G simpleDivergence.cu -o simpleDivergence
+```
+
+### Resource partitioning
