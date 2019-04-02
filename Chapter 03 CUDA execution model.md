@@ -1,15 +1,15 @@
-- [GPU hardware architecture overview](#gpu-hardware-architecture-overview)
-- [Profile-driven optimization](#profile-driven-optimization)
-  - [Overview](#overview)
-  - [Profile tools](#profile-tools)
-- [Understanding wrap execution](#understanding-wrap-execution)
-  - [Overview](#overview-1)
-  - [Wrap divergence](#wrap-divergence)
-  - [Resource partitioning](#resource-partitioning)
+- [1. GPU hardware architecture overview](#1-gpu-hardware-architecture-overview)
+- [2. Profile-driven optimization](#2-profile-driven-optimization)
+  - [2.1 Overview](#21-overview)
+  - [2.2 Profile tools](#22-profile-tools)
+- [3. Understanding wrap execution](#3-understanding-wrap-execution)
+  - [3.1 Overview](#31-overview)
+  - [3.2 Wrap divergence](#32-wrap-divergence)
+  - [3.3 Resource partitioning](#33-resource-partitioning)
 
 <h1>CUDA execution model</h1>   
 
-## GPU hardware architecture overview   
+## 1. GPU hardware architecture overview   
 
 1. GPU performance attributes  
 
@@ -48,9 +48,9 @@ On GPUs that support this feature, **any kernel can launch another kernel** and 
 Hyper-Q adds more simultaneous hardware connections between the CPU and GPU, enabling CPU cores to simultaneously run more tasks on the GPU.  
 ![](asset/ch3_4.png)  
 
-## Profile-driven optimization  
+## 2. Profile-driven optimization  
 
-### Overview
+### 2.1 Overview
 
 [Official document for CUDA profile](https://docs.nvidia.com/cuda/profiler-users-guide/index.html)  
 
@@ -66,7 +66,7 @@ Hyper-Q adds more simultaneous hardware connections between the CPU and GPU, ena
 
 To identify the performance bottleneck of a kernel, it is important to **choose appropriate performance metrics** and **compare measured performance to theoretical peak performance**.   
 
-### Profile tools  
+### 2.2 Profile tools  
 (More details to be added for this section...)
 
 1. nvvp - a standalone visual profiler  
@@ -83,9 +83,9 @@ To identify the performance bottleneck of a kernel, it is important to **choose 
 
 Visual Profiler and nvprof will be deprecated in a future CUDA release. It is recommended to use next-generation tools [NVIDIA Nsight Compute](https://developer.nvidia.com/nsight-compute) for GPU profiling and [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems) for GPU and CPU sampling and tracing.  
 
-## Understanding wrap execution  
+## 3. Understanding wrap execution  
 
-### Overview
+### 3.1 Overview
 
 Warps are the basic unit of execution in an SM. When you launch a grid of thread blocks, the thread blocks in the grid are distributed among SMs. Once a thread block is scheduled to an SM, threads in the thread block are further partitioned into warps. A warp consists of 32 consecutive threads and all threads in a warp are executed in Single Instruction Multiple Thread (SIMT) fashion; that is, all threads execute the same instruction, and each thread carries out that operation on its own private data.  
 ![](asset/ch3_6.png)  
@@ -96,7 +96,7 @@ A wrap is never splited between different thread blocks. If thread block size is
 For example: a two-dimensional thread block with 40 threads in the x dimension and 2 threads in the y dimension  
 ![](asset/ch3_7.png)  
 
-### Wrap divergence  
+### 3.2 Wrap divergence  
 
 1. Introduction  
 Consider the following statement within a kernel:   
@@ -167,4 +167,4 @@ We can force nvcc to not optimize the kernel:
 nvcc -g -G simpleDivergence.cu -o simpleDivergence
 ```
 
-### Resource partitioning
+### 3.3 Resource partitioning

@@ -1,19 +1,19 @@
-- [GPU memory and threads](#gpu-memory-and-threads)
-  - [API for GPU memory op](#api-for-gpu-memory-op)
-  - [GPU thread hierarchy abstraction and memory structure](#gpu-thread-hierarchy-abstraction-and-memory-structure)
-- [CUDA kernel](#cuda-kernel)
-  - [Writing CUDA kernel](#writing-cuda-kernel)
-  - [Lauching CUDA kernel](#lauching-cuda-kernel)
-  - [Debugging tricks](#debugging-tricks)
-  - [Timing the kernal with nvprof](#timing-the-kernal-with-nvprof)
-  - [Understanding theoretical limits](#understanding-theoretical-limits)
-- [Organizing Parllel Threads](#organizing-parllel-threads)
-  - [Indexing matrices with blocks and threads](#indexing-matrices-with-blocks-and-threads)
-  - [Case study: matrix addition](#case-study-matrix-addition)
-- [Managing devices](#managing-devices)
-  - [Using the runtime API to query GPU information](#using-the-runtime-api-to-query-gpu-information)
-  - [Using *nvidia-smi* to query GPU informatio](#using-nvidia-smi-to-query-gpu-informatio)
-  - [Setting devices at runtime](#setting-devices-at-runtime)
+- [1. GPU memory and threads](#1-gpu-memory-and-threads)
+  - [1.1 API for GPU memory op](#11-api-for-gpu-memory-op)
+  - [1.2 GPU thread hierarchy abstraction and memory structure](#12-gpu-thread-hierarchy-abstraction-and-memory-structure)
+- [2. CUDA kernel](#2-cuda-kernel)
+  - [2.1 Writing CUDA kernel](#21-writing-cuda-kernel)
+  - [2.2 Lauching CUDA kernel](#22-lauching-cuda-kernel)
+  - [2.3 Debugging tricks](#23-debugging-tricks)
+  - [2.4 Timing the kernal with nvprof](#24-timing-the-kernal-with-nvprof)
+  - [2.5 Understanding theoretical limits](#25-understanding-theoretical-limits)
+- [3. Organizing Parllel Threads](#3-organizing-parllel-threads)
+  - [3.1 Indexing matrices with blocks and threads](#31-indexing-matrices-with-blocks-and-threads)
+  - [3.2 Case study: matrix addition](#32-case-study-matrix-addition)
+- [4. Managing devices](#4-managing-devices)
+  - [4.1 Using the runtime API to query GPU information](#41-using-the-runtime-api-to-query-gpu-information)
+  - [4.2 Using *nvidia-smi* to query GPU informatio](#42-using-nvidia-smi-to-query-gpu-informatio)
+  - [4.3 Setting devices at runtime](#43-setting-devices-at-runtime)
 
 <h1>CUDA programming model</h1>   
 
@@ -24,13 +24,13 @@ CUDA programming structure
 * copy data from GPU back to CPU  
 * destroy GPU mem  
 
-## GPU memory and threads
+## 1. GPU memory and threads
 
-### API for GPU memory op  
+### 1.1 API for GPU memory op  
 
 ![](asset/ch2_1.png)  
 
-### GPU thread hierarchy abstraction and memory structure   
+### 1.2 GPU thread hierarchy abstraction and memory structure   
 
 * Thread abstration: grid of blocks & block of threads  
   * Grid: contains all threads spawned by *a single kernal launch*.  
@@ -47,9 +47,9 @@ CUDA programming structure
   * ID of block and thread: two built-in variables **blockIdx** and **threadIdx** (data type **uint3**)
   * [How to compute the global thread index whintin kernel?](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf)  
 
-## CUDA kernel
+## 2. CUDA kernel
 
-### Writing CUDA kernel
+### 2.1 Writing CUDA kernel
 
 * function types in CUDA
   * The **__device__** and **__host__** qualifierscanbeusedtogether,inwhichcasethefunctionis compiled for both the host and the device.  
@@ -89,7 +89,7 @@ Lauching this kernel:
 sumArraysOnDevice<<<1, N>>>(A, B, C);
 ```
 
-### Lauching CUDA kernel
+### 2.2 Lauching CUDA kernel
 
 ```
 kernel_name<<<grid, block>>>(args...)
@@ -98,11 +98,11 @@ kernel_name<<<grid, block>>>(args...)
 * A kernal call is asynchronous w.r.t the host thread; but we can but we can force the host to wait for the kernel to complete by calling **cudaDeviceSynchronize()**  
 * Some CUDA run-time APIs are implicitly synchronized. For example **cudaMemcpy()**: data copy starts after all previous kernel calls are completed; the host must wait for the copy to complete
 
-### Debugging tricks  
+### 2.3 Debugging tricks  
 
 ![](asset/ch2_6.png)  
 
-### Timing the kernal with nvprof  
+### 2.4 Timing the kernal with nvprof  
 
 ```
 nvprof [nvprof_args] <application> [application_args]
@@ -138,7 +138,7 @@ For HPC workloads, it is important to understand the **compute to communication 
 * If your application spends more time computing than transferring data, then it may be possible to **overlap computation with communication and completely hide the latency associated with transferring data** (more details in Chapter 6).  
 * If your application spends less time computing than transferring data, it is important to minimize the transfer between the host and device.  
 
-### Understanding theoretical limits   
+### 2.5 Understanding theoretical limits   
 
 While performing application optimization, it is important to determine how your application compares to theoretical limits. Counters collected from *nvprof* can help you derive instruction and memory throughput for your application. If you compare application measured values to *theoretical peak values*, you can determine **if your application is limited by arithmetic or by memory bandwidth**. Theoretical ratios can be derived as follows using Tesla K10 as an example:  
 
@@ -152,9 +152,9 @@ While performing application optimization, it is important to determine how your
 This means: for Tesla K10, if your application issues **more than 13.6 instructions for every byte accessed**, then your application is bound by arithmetic performance.  
 (Note: Most HPC workloads are bound by memory bandwidth.)  
 
-## Organizing Parllel Threads  
+## 3. Organizing Parllel Threads  
 
-### Indexing matrices with blocks and threads
+### 3.1 Indexing matrices with blocks and threads
 
 Thread and block index --> Coordinate in the matrix --> Offset in linear global memory  
 * Thread and block index --> Coordinate in the matrix
@@ -171,7 +171,7 @@ int idx = iy * nx + ix;
 ![](asset/ch2_7.png)  
 ![](asset/ch2_8.png)  
 
-### Case study: matrix addition
+### 3.2 Case study: matrix addition
 
 * 2D Grid and 2D Blocks  
 ![](asset/ch2_9.png)  
@@ -235,9 +235,9 @@ __global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, co
 * For a given kernel, trying different grid and block dimensions may yield better performance.  
 (In Chapter 3, you will learn more about what causes these issues from a hardware perspective.)  
 
-## Managing devices  
+## 4. Managing devices  
 
-### Using the runtime API to query GPU information
+### 4.1 Using the runtime API to query GPU information
 
 * Query GPU info  
 
@@ -263,11 +263,11 @@ if (numDevices > 1) {
 }
 ```
 
-### Using *nvidia-smi* to query GPU informatio  
+### 4.2 Using *nvidia-smi* to query GPU informatio  
 
 ![](asset/ch2_12.png)  
 
-### Setting devices at runtime  
+### 4.3 Setting devices at runtime  
 
 Set environment variable (in command line):  
 
