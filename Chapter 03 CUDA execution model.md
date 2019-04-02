@@ -50,13 +50,14 @@ Hyper-Q adds more simultaneous hardware connections between the CPU and GPU, ena
 
 [Official document for CUDA profile](https://docs.nvidia.com/cuda/profiler-users-guide/index.html)  
 
-Developing an HPC application usually involves two major steps: developing the code for correctness; improving the code for performance. It is natural to use a profile-driven approach for the second step.  
+* Developing an HPC application usually involves two major steps: developing the code for correctness; improving the code for performance. It is natural to use a profile-driven approach for the second step.  
 
-Profiling is the act of analyzing program performance by measuring:  
-* The space (memory) or time complexity of application code  
-* The use of particular instructions  
-* The frequency and duration of function calls  
+* Profiling is the act of analyzing program performance by measuring:  
+  * The space (memory) or time complexity of application code  
+  * The use of particular instructions  
+  * The frequency and duration of function calls  
 
+* Terms  
 ![](asset/ch3_5.png)  
 
 To identify the performance bottleneck of a kernel, it is important to **choose appropriate performance metrics** and **compare measured performance to theoretical peak performance**.   
