@@ -11,7 +11,9 @@
   - [Indexing matrices with blocks and threads](#indexing-matrices-with-blocks-and-threads)
   - [Case study: matrix addition](#case-study-matrix-addition)
 - [Managing devices](#managing-devices)
-  - [](#)
+  - [Using the runtime API to query GPU information](#using-the-runtime-api-to-query-gpu-information)
+  - [Using *nvidia-smi* to query GPU informatio](#using-nvidia-smi-to-query-gpu-informatio)
+  - [Setting devices at runtime](#setting-devices-at-runtime)
 
 <h1>CUDA programming model</h1>   
 
@@ -228,4 +230,48 @@ __global__ void sumArraysOnDevice(float *A, float *B, float *C, const int nx, co
 
 ## Managing devices  
 
-### 
+### Using the runtime API to query GPU information
+
+* Query GPU info  
+
+[Refer to the code here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch2/checkDeviceInfor.cu)
+
+* Determining the best GPU  
+Some systems support multiple GPUs. In the case where each GPU is different, it may be important to select the best GPU to run your kernel. One way to identify the most computationally capable GPU is by **the number of multiprocessors it contains**.   
+
+```
+int numDevices = 0; 
+cudaGetDeviceCount(&numDevices); 
+if (numDevices > 1) {
+    int maxMultiprocessors = 0, maxDevice = 0;
+    for (int device=0; device<numDevices; device++) {
+        cudaDeviceProp props;
+        cudaGetDeviceProperties(&props, device);
+        if (maxMultiprocessors < props.multiProcessorCount) {
+            maxMultiprocessors = props.multiProcessorCount;
+            maxDevice = device; 
+        }
+    }
+    cudaSetDevice(maxDevice); 
+}
+```
+
+### Using *nvidia-smi* to query GPU informatio  
+
+![](asset/ch2_12.png)  
+
+### Setting devices at runtime  
+
+Set environment variable (in command line):  
+
+* Set the variable for the lifespan of the **current shell**  
+
+```
+export CUDA_VISIBLE_DEVICES = 0,1
+```
+
+* Set the variable for the lifespan of the **current execution**  
+
+```
+CUDA_VISIBLE_DEVICES = 0,1 ./checkDeviceInfor
+```
