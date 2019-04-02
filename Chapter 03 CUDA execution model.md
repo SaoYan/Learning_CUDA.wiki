@@ -5,9 +5,19 @@
 
 <h1>CUDA execution model</h1>   
 
-## GPU hardware architecture overview
+## GPU hardware architecture overview   
 
-1. From logic view to hardware view:  
+1. GPU performance attributes  
+
+There are two important features that describe GPU capability:
+* Number of CUDA cores  
+* Memory size  
+
+There are two different metrics for describing GPU performance:  
+* Peak computational performance: measuring computational capability; defined as how many single-precision or double-precision floating point calculations can be processed per second; usually expressed in **gflops (billion floating-point operations per second)** or **tflops (trillion floating-point calculations per second)**.  
+* Memory bandwidth: the ratio at which data can be read from or stored to memory; usually expressed in **GB/s (gigabytes per second)**.
+
+2. From logic view to hardware view:  
 ![](asset/ch3_1.png)  
 
 * Streaming Multiprocessor (SM): architectural building block of GPU
@@ -23,27 +33,15 @@
   * Same: broadcasting the same instruction to multiple execution units.  
   * Different: SIMD requires that all vector elements in a vector execute together in a unified synchronous group, whereas SIMT allows multiple threads in the same warp to execute independently.  
 
-2. Concurrent kernel execution: multiple kernels launched from the same application context executing on the same GPU as the same time; allows programs that execute a number of small kernels to fully utilize the GPU.  
+3. Concurrent kernel execution: multiple kernels launched from the same application context executing on the same GPU as the same time; allows programs that execute a number of small kernels to fully utilize the GPU.  
 ![](asset/ch3_2.png)  
 
-3. Dynamic Parallelism  
+4. Dynamic Parallelism  
 On GPUs that support this feature, **any kernel can launch another kernel** and manage any inter-kernel dependencies needed to correctly perform additional work. This feature makes it easier to create and optimize **recursive and data-dependent execution patterns**.  
-
-4. GPU performance attributes  
-
-There are two important features that describe GPU capability:
-* Number of CUDA cores  
-* Memory size  
-
-There are two different metrics for describing GPU performance:  
-* Peak computational performance: measuring computational capability; defined as how many single-precision or double-precision floating point calculations can be processed per second; usually expressed in **gflops (billion floating-point operations per second)** or **tflops (trillion floating-point calculations per second)**.  
-* Memory bandwidth: the ratio at which data can be read from or stored to memory; usually expressed in **GB/s (gigabytes per second)**.
-
 ![](asset/ch3_3.png)  
 
-1. Hyper-Q
+5. Hyper-Q
 Hyper-Q adds more simultaneous hardware connections between the CPU and GPU, enabling CPU cores to simultaneously run more tasks on the GPU.  
-
 ![](asset/ch3_4.png)  
 
 ## Profile-driven optimization  
