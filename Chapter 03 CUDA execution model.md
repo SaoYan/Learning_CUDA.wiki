@@ -22,10 +22,10 @@ How to maximize the performance?
 * Keep scalability in mind (refer to 3.5)  
 
 
-* Some advanced features of GPU for better performance (refer to *1 GPU hardware architecture overview*) 
-  * Concurrent kernel execution  
-  * Dynamic parallelism  
-  * Hyper-Q  
+Some advanced features of GPU for better performance (refer to *1 GPU hardware architecture overview*) 
+* Concurrent kernel execution  
+* Dynamic parallelism  
+* Hyper-Q  
 
 ## 1. GPU hardware architecture overview   
 
