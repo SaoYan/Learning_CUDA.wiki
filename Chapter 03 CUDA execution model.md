@@ -6,8 +6,19 @@
   - [3.1 Overview](#31-overview)
   - [3.2 Wrap divergence](#32-wrap-divergence)
   - [3.3 Resource partitioning](#33-resource-partitioning)
+  - [3.4 Latency hiding](#34-latency-hiding)
 
 <h1>CUDA execution model</h1>   
+
+How to maximize the performance?  
+* Optimizing your workloads to fit within the boundaries of a warp (group of 32 threads)   
+* Avoid wrap divergence (refer to *3.2 Wrap divergence*)  
+* Striking a balance between latency hiding and resource utilization
+  * Maximize the number of active wraps to hide latency (refer to *3.4 Latency hiding*)   
+  * (and at the same time) Should be aware of the limitation of conpute resources. (refer to *3.3 Resource partitioning*)   
+* Concurrent kernel execution  
+* Dynamic parallelism  
+* Hyper-Q  
 
 ## 1. GPU hardware architecture overview   
 
@@ -40,7 +51,7 @@ There are two different metrics for describing GPU performance:
 3. Concurrent kernel execution: multiple kernels launched from the same application context executing on the same GPU as the same time; allows programs that execute a number of small kernels to fully utilize the GPU.  
 ![](asset/ch3_2.png)  
 
-4. Dynamic Parallelism  
+4. Dynamic parallelism  
 On GPUs that support this feature, **any kernel can launch another kernel** and manage any inter-kernel dependencies needed to correctly perform additional work. This feature makes it easier to create and optimize **recursive and data-dependent execution patterns**.  
 ![](asset/ch3_3.png)  
 
@@ -167,4 +178,61 @@ We can force nvcc to not optimize the kernel:
 nvcc -g -G simpleDivergence.cu -o simpleDivergence
 ```
 
-### 3.3 Resource partitioning
+### 3.3 Resource partitioning  
+
+* registers: partitioned through threads  
+* shared memory: partitioned through blocks  
+* If there are insufficient registers or shared memory on each SM to process at least one block, the kernel launch will fail.  
+![](asset/ch3_9.png)  
+![](asset/ch3_10.png)  
+
+Summary: **Resource availability generally limits the number of resident thread blocks per SM, so we must be aware of the restrictions imposed by the hardware, and the resources used by your kernel.**  
+
+Some of the key limits:  
+![](asset/ch3_14.png)  
+
+### 3.4 Latency hiding  
+
+1. Basis  
+* instruction latency: the number of **clock cycles** between an instruction being issued and being completed   
+* There are two types of instructions we need to consider: arithmetic instruction and memory instruction. The corresponding latencies for each case are approximately: 10-20 cycles for arithmetic operations; 400-800 cycles for global memory accesses.  
+* bandwidth and throughput: They are all rate metrics; bandwith is usually used to refer to a **theoretical peak value**, while throughput is used to refer to an **achieved value**.  
+* Apply Little’s Law to estimate the required parallelism in order to hide latency: **Number of Parallelism = Latency × Throughput**  
+
+Full compute resource utilization is achieved when all warp schedulers have an eligible warp at every clock cycle. This ensures that the latency of each instruction can be hidden by issuing other instructions in other resident warps.  
+![](asset/ch3_11.png)  
+
+2. Estimate required number of active wraps - arithmetic instruction  
+Example: given the following device properties:  
+![](asset/ch3_12.png)  
+
+Take Fermi for example:  
+* Required parallelism: 20 (latency) * 32 (throughput) = 640 (operations)   
+* One warp executing one instruction corresponds to 32 operations  
+* The required number of warps per SM to maintain full compute resource utilization: 640 (operations) / 32 (operations/wrap) = 20 (wraps)  
+
+How to increase parallelism (hide latency):  
+* Instruction-level parallelism (ILP): more independent instructions within a thread  
+* Thread-level parallelism (TLP): more concurrently eligible threads  
+
+3. Estimate required number of active wraps - memory instruction  
+Example: given the following device properties:  
+![](asset/ch3_13.png)  
+
+Take Fermi for example:  
+* Check the device's memory frequency:  
+```
+nvidia-smi -a -q -d CLOCK | fgrep -A 3 "Max Clocks" | fgrep "Memory"
+```
+* Convert the throughput into gigabytes per cycle: 144 (GB/Sec) / 1.566 (GHz) ~ 92 (Bytes/Cycle)
+* Required parallelism: 800 * 92 = 73600 (bytes) ~ 74 (kb) (Note: This value is for the entire device, not per SM, because memory bandwidth is given for the entire device.)  
+* Connecting these values to warp or thread counts depends on the application. Suppose each thread moves one float of data (4 bytes):  
+  * Required active threads: 74kb / 4 ~ 18500 threads  
+  * Required active wraps: 18500 threads / 32 (threads/warp) ~ 579 warps  
+* The Fermi architecture has 16 SMs --> requiring 579 / 16 ~ 36 warps per SM  
+
+How to increase parallelism (hide latency):  
+* creating more independent memory operations within each thread/warp  
+* creating more concurrently active threads/warps  
+
+Summary: choosing an optimal execution configuration is a matter of **striking a balance between latency hiding and resource utilization**  

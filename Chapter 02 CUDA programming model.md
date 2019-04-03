@@ -12,7 +12,7 @@
   - [3.2 Case study: matrix addition](#32-case-study-matrix-addition)
 - [4. Managing devices](#4-managing-devices)
   - [4.1 Using the runtime API to query GPU information](#41-using-the-runtime-api-to-query-gpu-information)
-  - [4.2 Using *nvidia-smi* to query GPU informatio](#42-using-nvidia-smi-to-query-gpu-informatio)
+  - [4.2 Using nvidia-smi to query GPU informatio](#42-using-nvidia-smi-to-query-gpu-informatio)
   - [4.3 Setting devices at runtime](#43-setting-devices-at-runtime)
 
 <h1>CUDA programming model</h1>   
@@ -263,7 +263,7 @@ if (numDevices > 1) {
 }
 ```
 
-### 4.2 Using *nvidia-smi* to query GPU informatio  
+### 4.2 Using nvidia-smi to query GPU informatio  
 
 ![](asset/ch2_12.png)  
 
