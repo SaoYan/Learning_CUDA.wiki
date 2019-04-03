@@ -7,18 +7,25 @@
   - [3.2 Wrap divergence](#32-wrap-divergence)
   - [3.3 Resource partitioning](#33-resource-partitioning)
   - [3.4 Latency hiding](#34-latency-hiding)
+  - [3.5 Synchronization and scalability](#35-synchronization-and-scalability)
 
 <h1>CUDA execution model</h1>   
 
 How to maximize the performance?  
-* Optimizing your workloads to fit within the boundaries of a warp (group of 32 threads)   
 * Avoid wrap divergence (refer to *3.2 Wrap divergence*)  
 * Striking a balance between latency hiding and resource utilization
   * Maximize the number of active wraps to hide latency (refer to *3.4 Latency hiding*)   
   * (and at the same time) Should be aware of the limitation of conpute resources. (refer to *3.3 Resource partitioning*)   
-* Concurrent kernel execution  
-* Dynamic parallelism  
-* Hyper-Q  
+* Choose proper grid and block dimension   
+![](asset/ch3_15.png)  
+* Proper synchronization (refer to 3.5)  
+* Keep scalability in mind (refer to 3.5)  
+
+
+* Some advanced features of GPU for better performance (refer to *1 GPU hardware architecture overview*) 
+  * Concurrent kernel execution  
+  * Dynamic parallelism  
+  * Hyper-Q  
 
 ## 1. GPU hardware architecture overview   
 
@@ -78,7 +85,7 @@ Hyper-Q adds more simultaneous hardware connections between the CPU and GPU, ena
 To identify the performance bottleneck of a kernel, it is important to **choose appropriate performance metrics** and **compare measured performance to theoretical peak performance**.   
 
 ### 2.2 Profile tools  
-(More details to be added for this section...)
+(More details about the usage of profile tools need to be added for this section...)
 
 1. nvvp - a standalone visual profiler  
 
@@ -235,4 +242,66 @@ How to increase parallelism (hide latency):
 * creating more independent memory operations within each thread/warp  
 * creating more concurrently active threads/warps  
 
+4. Occupancy  
+
+Occupancy = active wraps (per SM) / maximum wraps (per SM)  
+
+* Code sample to get some device infomation (including maximum wraps per SM)  
+
+```
+int main(int argc, char *argv[]) {
+    int iDev = 0;
+    cudaDeviceProp iProp;
+    CHECK(cudaGetDeviceProperties(&iProp, iDev));
+
+    printf("Device %d: %s\n", iDev, iProp.name);
+    printf("  Number of multiprocessors:                     %d\n",
+           iProp.multiProcessorCount);
+    printf("  Total amount of constant memory:               %4.2f KB\n",
+           iProp.totalConstMem / 1024.0);
+    printf("  Total amount of shared memory per block:       %4.2f KB\n",
+           iProp.sharedMemPerBlock / 1024.0);
+    printf("  Total number of registers available per block: %d\n",
+           iProp.regsPerBlock);
+    printf("  Warp size:                                     %d\n",
+           iProp.warpSize);
+    printf("  Maximum number of threads per block:           %d\n",
+           iProp.maxThreadsPerBlock);
+    printf("  Maximum number of threads per multiprocessor:  %d\n",
+           iProp.maxThreadsPerMultiProcessor);
+    printf("  Maximum number of warps per multiprocessor:    %d\n",
+           iProp.maxThreadsPerMultiProcessor / 32);
+    return EXIT_SUCCESS;
+}
+```
+
+* Nvidia provides a tool called [CUDA Occupancy Calculator](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA_Occupancy_calculator.xls) to help us select grid and block dimensions to maximize occupancy for a kernel. Read the instructions in the spreadsheet. Also, here are more infomation you'll find useful:
+  * The registers per thread and shared memory per block resource usage can be obtained from nvcc with the compiler flag: ***--ptxas-options=-v***  
+  * The number of registers used by a kernel can have a significant impact on the number of resident warps. Register usage can be manually controlled using the nvcc flag: ***–maxrregcount=NUM***. This tells the compiler to not use more than NUM registers per thread. You can use the number of registers recommended by the Occupancy Calculator in conjunction with this compiler flag to potentially improve the performance of your application.  
+  
+
 Summary: choosing an optimal execution configuration is a matter of **striking a balance between latency hiding and resource utilization**  
+
+### 3.5 Synchronization and scalability  
+
+1. System-level synchronization: Wait for all work on both the host and the device to complete.  
+
+Many CUDA API calls and all kernel launches are asynchronous with respect to the host. We can use ***cudaDeviceSynchronize*** to block the host application until all CUDA operations (copies, kernels, and so on) have completed.  
+
+
+2. Block-level synchronization: Wait for all threads in a thread block to reach the same point in execution on the device.  
+
+Because warps in a thread block are executed in an undefined order, CUDA provides the ability to synchronize their execution with a block-local barrier. You can mark synchronization points in the kernel using ***__device__ void __syncthreads(void);***  
+
+* When __syncthreads is called, each thread in the **same thread block** must wait until all other threads in that thread block have reached this synchronization point.   
+* All global and shared memory accesses made by all threads prior to this barrier will be visible to all other threads in the thread block after the barrier.  
+* *__syncthreads* is used to coordinate communication between threads in the same block, but it can negatively affect performance by forcing warps to become idle.  
+* There is no thread synchronization among different blocks.  
+
+3. Race conditions (hazards): unordered accesses by multiple threads to the same memory location  
+
+For example: **read-after-write hazard** occurs when an unordered read of a location occurs following a write. Because **there is no ordering between the read and the write**, it is undefined if the read should have loaded the value of that location before the write or after the write. If thread A tries to read data that is written by thread B in a different warp, you can only be sure that thread B has finished writing if proper synchronization is used.  
+
+4. Scalability  
+
+What: providing additional hardware resources to a parallel application yields speedup relative to the amount of added resources  
