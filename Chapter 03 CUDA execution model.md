@@ -8,6 +8,7 @@
   - [3.3 Resource partitioning](#33-resource-partitioning)
   - [3.4 Latency hiding](#34-latency-hiding)
   - [3.5 Synchronization and scalability](#35-synchronization-and-scalability)
+- [Case study: matrix addition](#case-study-matrix-addition)
 
 <h1>CUDA execution model</h1>   
 
@@ -278,9 +279,6 @@ int main(int argc, char *argv[]) {
 * Nvidia provides a tool called [CUDA Occupancy Calculator](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA_Occupancy_calculator.xls) to help us select grid and block dimensions to maximize occupancy for a kernel. Read the instructions in the spreadsheet. Also, here are more infomation you'll find useful:
   * The registers per thread and shared memory per block resource usage can be obtained from nvcc with the compiler flag: ***--ptxas-options=-v***  
   * The number of registers used by a kernel can have a significant impact on the number of resident warps. Register usage can be manually controlled using the nvcc flag: ***–maxrregcount=NUM***. This tells the compiler to not use more than NUM registers per thread. You can use the number of registers recommended by the Occupancy Calculator in conjunction with this compiler flag to potentially improve the performance of your application.  
-  
-
-Summary: choosing an optimal execution configuration is a matter of **striking a balance between latency hiding and resource utilization**  
 
 ### 3.5 Synchronization and scalability  
 
@@ -302,6 +300,17 @@ Because warps in a thread block are executed in an undefined order, CUDA provide
 
 For example: **read-after-write hazard** occurs when an unordered read of a location occurs following a write. Because **there is no ordering between the read and the write**, it is undefined if the read should have loaded the value of that location before the write or after the write. If thread A tries to read data that is written by thread B in a different warp, you can only be sure that thread B has finished writing if proper synchronization is used.  
 
+More details about synchronization issues are in Chapter 4.   
+
 4. Scalability  
 
-What: providing additional hardware resources to a parallel application yields speedup relative to the amount of added resources  
+**Scalability**: providing additional hardware resources to a parallel application yields speedup relative to the amount of added resources  
+
+**Transparent scalability**: the ability to execute the same application code on a varying number of compute cores   
+
+Scalability depends on algorithm design and hardware features. Considering GPU devices:  
+
+When a CUDA kernel is launched, thread blocks are distributed among multiple SMs. Thread blocks in a grid can be executed in any order, in parallel or in series. This independence makes CUDA programs scalable across an arbitrary number of compute cores.  
+![](asset/ch3_16.png)   
+
+## Case study: matrix addition  
