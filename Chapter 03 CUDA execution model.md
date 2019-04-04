@@ -10,6 +10,9 @@
   - [3.5 Synchronization and scalability](#35-synchronization-and-scalability)
   - [3.6 Case study: matrix addition](#36-case-study-matrix-addition)
 - [4. Avoiding branch divergence](#4-avoiding-branch-divergence)
+  - [Reducing with neighbored pairs](#reducing-with-neighbored-pairs)
+  - [Less branch divergence](#less-branch-divergence)
+  - [Reducing with interleaved pairs](#reducing-with-interleaved-pairs)
 
 <h1>CUDA execution model</h1>   
 
@@ -339,5 +342,81 @@ In the following discussion, suppose addition operation.
 
 How to implement this in parallel?  
 * iterative pairwise implementation: A chunk contains only a pair of elements, and a thread sums those two elements to produce one partial result. These partial results are then stored in-place in the original input vector. These new values are used as the input to be summed in the next iteration.  
-* tow different types of pairwise implementation: neighbored pair (left figure); interleaved pair (right figure, where the stride is half of the length of the input at each step)  
+* tow different types of pairwise implementation: **neighbored pair** (left figure); **interleaved pair** (right figure, where the stride is half of the length of the input at each step)  
 ![](asset/ch3_18.png)  
+
+### Reducing with neighbored pairs  
+
+Implementing neighbored pair approach:  
+
+* Use two global memory arrays: one large array for storing the entire array to reduce, and one smaller array for holding the partial sums of each thread block.   
+* The reduction is done in-place, which means that the values in global memory are replaced by partial sums at each step.   
+* *__syncthreads* ensures that all partial sums for every thread in the current iteration have been saved to global memory before any threads in the same thread block enter the next iteration.  
+* Because there is no synchronization between thread blocks, the partial sum produced by each thread block is copied back to the host and summed sequentially there.  
+
+![](asset/ch3_19.png)  
+![](asset/ch3_20.png)  
+
+```
+__global__ void reduceNeighbored(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx > n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x;
+
+    // in-place reduction in global memory
+    for (int stride = 1; stride < blockDim.x; block *= 2) {
+        if (tid % (stride * 2) == 0) {
+            idata[tid] += idata[tid + stride];
+        }
+        __syncthreads();
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+### Less branch divergence  
+
+What's wrong with the above implementation?  
+*if (tid % (stride * 2) == 0)* causes thread divergence (left figure). In the first iteration, 1/2 of the threads are active; in the second iteration, 1/4 of the threads are active; ...   
+
+Modification: (right figure) forcing the usage of **neighborhood threads**; the store location of partial sums has not changed, but the working threads are updated.   
+
+![](asset/ch3_21.png)  
+
+```
+__global__ void reduceNeighboredLessDiv(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx > n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x;
+
+    // in-place reduction in global memory
+    for (int stride = 1; stride < blockDim.x; stride *= 2) {
+        int i = tid * stride * 2;
+        if (i < blockDim.x) {
+            idata[i] += idata[i + stride];
+        }
+        __syncthreads();
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+Q: Why less divergence in this implementation?  
+A: Suppose block size is 512 (16 wraps). In the first iteration, the first 8 wraps are active; in the second iteration, the first 4 wraps are active, ... The key point is, **all threads in a thread perform the same execution**, so there is no divergence (in the first few iterations).   
+
+Q: Is this implementation perfect?  
+A: No. Imagine in the last several iterations, the number of active threads < 32, there will be divergence.  
+
+### Reducing with interleaved pairs  
+
+![](asset/ch3_22.png)  
+
+*reduceInterleaved* also maintains the same amount of warp divergence as *reduceNeighboredLess*, but the performance of *reduceInterleaved* is better than *reduceNeighboredLess* due to the **global memory load and store patterns**. More details will be discussed in Chapter 4.   
