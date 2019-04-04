@@ -8,12 +8,13 @@
   - [3.3 Resource partitioning](#33-resource-partitioning)
   - [3.4 Latency hiding](#34-latency-hiding)
   - [3.5 Synchronization and scalability](#35-synchronization-and-scalability)
-- [Case study: matrix addition](#case-study-matrix-addition)
+  - [3.6 Case study: matrix addition](#36-case-study-matrix-addition)
+- [4. Avoiding branch divergence](#4-avoiding-branch-divergence)
 
 <h1>CUDA execution model</h1>   
 
 How to maximize the performance?  
-* Avoid wrap divergence (refer to *3.2 Wrap divergence*)  
+* Avoid wrap divergence (refer to *3.2 Wrap divergence*, *4. Avoiding branch divergence*)  
 * Striking a balance between latency hiding and resource utilization
   * Maximize the number of active wraps to hide latency (refer to *3.4 Latency hiding*)   
   * (and at the same time) Should be aware of the limitation of conpute resources. (refer to *3.3 Resource partitioning*)   
@@ -313,4 +314,30 @@ Scalability depends on algorithm design and hardware features. Considering GPU d
 When a CUDA kernel is launched, thread blocks are distributed among multiple SMs. Thread blocks in a grid can be executed in any order, in parallel or in series. This independence makes CUDA programs scalable across an arbitrary number of compute cores.  
 ![](asset/ch3_16.png)   
 
-## Case study: matrix addition  
+### 3.6 Case study: matrix addition  
+
+* Check metrics of kernel: **nvprof --metrics xxx**. [See all metric reference here.](https://docs.nvidia.com/cuda/profiler-users-guide/index.html#metrics-reference). Eg.  
+  * *achieved_occupancy*: the average active warps per cycle / the maximum number of warps supported on an SM  
+  * *gld_throughput*: global memory load throughput   
+  * *gld_efficiency*: global load efficiency; requested global load throughput / required global load throughput. It measures how well the application’s load operations use device memory bandwidth (if the throughput is high but the efficiency is low, the performance will still not be good).  
+* The size of the innermost dimension of a thread block (ie. blockDim.x) plays a key role in performance. For example, block(256,1) will outperform block(1,256), because the in the former configuration the innermost dimension is a multiple of 32.  
+
+![](asset/ch3_17.png)  
+
+## 4. Avoiding branch divergence  
+
+In this section we examine a case: the parallel reduction problem.   
+
+reduction problem: performing a commutative and associative operation across a vector   
+when the operation is addition:  
+```
+int sum = 0;
+for (int i = 0; i < N; i++)
+    sum += array[i];
+```
+In the following discussion, suppose addition operation.  
+
+How to implement this in parallel?  
+* iterative pairwise implementation: A chunk contains only a pair of elements, and a thread sums those two elements to produce one partial result. These partial results are then stored in-place in the original input vector. These new values are used as the input to be summed in the next iteration.  
+* tow different types of pairwise implementation: neighbored pair (left figure); interleaved pair (right figure, where the stride is half of the length of the input at each step)  
+![](asset/ch3_18.png)  
