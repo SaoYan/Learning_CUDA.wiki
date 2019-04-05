@@ -418,7 +418,7 @@ A: Suppose block size is 512 (16 wraps). In the first iteration, the first 8 wra
 
 Q: Is this implementation perfect?  
 A: No. Imagine in the last several iterations, the number of active threads < 32, there will be divergence.  
-How to deal with this? See [*5.3 Reducing with unrolled wraps*](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#53-reducing-with-unrolled-wraps)  
+How to deal with this? See [*5.3 Parellel reduction with unrolled wraps*](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#53-parellel-reduction-with-unrolled-wraps)  
 
 ### 4.3 Reducing with interleaved pairs  
 
@@ -575,3 +575,13 @@ __global__ void reduceUnrolling8(int *g_idata, int * g_odata, const int n) {
 ```
 
 ### 5.3 Parellel reduction with unrolled wraps  
+
+Now let's consider the following situation: in the last few iterations, the number of active threads < 32 (that is, only a single wrap will be scheduled).  
+1. There will be divergence in this case.  
+2. Because warp execution is SIMT, there is **implicit intra-warp synchronization** after each instruction.  
+
+Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active wrap.  
+
+```
+
+```
