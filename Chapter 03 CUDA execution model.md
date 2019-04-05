@@ -10,9 +10,12 @@
   - [3.5 Synchronization and scalability](#35-synchronization-and-scalability)
   - [3.6 Case study: matrix addition](#36-case-study-matrix-addition)
 - [4. Avoiding branch divergence](#4-avoiding-branch-divergence)
-  - [Reducing with neighbored pairs](#reducing-with-neighbored-pairs)
-  - [Less branch divergence](#less-branch-divergence)
-  - [Reducing with interleaved pairs](#reducing-with-interleaved-pairs)
+  - [4.1 Reducing with neighbored pairs](#41-reducing-with-neighbored-pairs)
+  - [4.2 Less branch divergence](#42-less-branch-divergence)
+  - [4.3 Reducing with interleaved pairs](#43-reducing-with-interleaved-pairs)
+- [5. Unrolling loops](#5-unrolling-loops)
+  - [5.1 Basic idea of loop unrolling](#51-basic-idea-of-loop-unrolling)
+  - [5.2 Parellel reduction with loop unrolling](#52-parellel-reduction-with-loop-unrolling)
 
 <h1>CUDA execution model</h1>   
 
@@ -345,7 +348,7 @@ How to implement this in parallel?
 * tow different types of pairwise implementation: **neighbored pair** (left figure); **interleaved pair** (right figure, where the stride is half of the length of the input at each step)  
 ![](asset/ch3_18.png)  
 
-### Reducing with neighbored pairs  
+### 4.1 Reducing with neighbored pairs  
 
 Implementing neighbored pair approach:  
 
@@ -378,7 +381,7 @@ __global__ void reduceNeighbored(int *g_idata, int * g_odata, const int n) {
 }
 ```
 
-### Less branch divergence  
+### 4.2 Less branch divergence  
 
 What's wrong with the above implementation?  
 *if (tid % (stride * 2) == 0)* causes thread divergence (left figure). In the first iteration, 1/2 of the threads are active; in the second iteration, 1/4 of the threads are active; ...   
@@ -415,8 +418,61 @@ A: Suppose block size is 512 (16 wraps). In the first iteration, the first 8 wra
 Q: Is this implementation perfect?  
 A: No. Imagine in the last several iterations, the number of active threads < 32, there will be divergence.  
 
-### Reducing with interleaved pairs  
+### 4.3 Reducing with interleaved pairs  
 
 ![](asset/ch3_22.png)  
 
-*reduceInterleaved* also maintains the same amount of warp divergence as *reduceNeighboredLess*, but the performance of *reduceInterleaved* is better than *reduceNeighboredLess* due to the **global memory load and store patterns**. More details will be discussed in Chapter 4.   
+```
+__global__ void reduceInterleaved(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx > n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x;
+
+    // in-place reduction in global memory
+    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
+        if (tid < stride) {
+            idata[tid] += idata[tid + stride];
+        }
+        __syncthreads(); 
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+*reduceInterleaved* maintains the same amount of warp divergence as *reduceNeighboredLess*, but its performance is better than *reduceNeighboredLess* due to the **global memory load and store patterns**. More details will be discussed in Chapter 4.   
+
+## 5. Unrolling loops  
+
+### 5.1 Basic idea of loop unrolling
+
+* instead of writing a for loop, repeat the loop body multiple times   
+* loop unrolling is most effective where the number of iterations is known prior  
+
+A CPU example:  
+
+```
+for (int i = 0; i < 100; i++) {
+    a[i] = b[i] + c[i];
+}
+```
+
+when unrolling factor = 2  
+
+```
+for (int i = 0; i < 100; i += 2) {
+    a[i] = b[i] + c[i];
+    a[i+1] = b[i+1] + c[i+1];
+}
+```
+
+The reason for performance gains from loop unrolling may not be readily apparent by looking at the high-level code. **The improvement comes from low-level instruction improvements and optimizations that the compiler performs to the unrolled loop.** Because the two instructions are independent, the memory operations can be issued simultaneously by the CPU.   
+
+For CUDA, the main goals of loop unrolling are   
+*  reducing instruction overheads   
+*  creating more independent instructions to schedule  
+
+### 5.2 Parellel reduction with loop unrolling  
