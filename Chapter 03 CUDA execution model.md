@@ -16,6 +16,7 @@
 - [5. Unrolling loops](#5-unrolling-loops)
   - [5.1 Basic idea of loop unrolling](#51-basic-idea-of-loop-unrolling)
   - [5.2 Parellel reduction with loop unrolling](#52-parellel-reduction-with-loop-unrolling)
+  - [5.3 Reducing with unrolled wraps](#53-reducing-with-unrolled-wraps)
 
 <h1>CUDA execution model</h1>   
 
@@ -417,6 +418,7 @@ A: Suppose block size is 512 (16 wraps). In the first iteration, the first 8 wra
 
 Q: Is this implementation perfect?  
 A: No. Imagine in the last several iterations, the number of active threads < 32, there will be divergence.  
+How to deal with this? See [*5.3 Reducing with unrolled wraps*]()  
 
 ### 4.3 Reducing with interleaved pairs  
 
@@ -476,3 +478,100 @@ For CUDA, the main goals of loop unrolling are
 *  creating more independent instructions to schedule  
 
 ### 5.2 Parellel reduction with loop unrolling  
+
+Each thread block in the *reduceInterleaved* kernel handles just one portion of the data, which you can consider a data block. What if you manually unrolled the processing of two data blocks by a single thread block?  
+
+```
+__global__ void reduceUnrolling2(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x * 2 + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x * 2;
+
+    // unrolling 2 data blocks
+    if (idx + blockDim.x < n) g_idata[idx] += g_idata[idx + blockDim.x];
+    __syncthreads();
+
+    // in-place reduction in global memory
+    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
+        if (tid < stride) {
+            idata[tid] += idata[tid + stride];
+        }
+        __syncthreads(); 
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+Unrolling with higher factor yields better performance as memory latency can be better hidden:   
+
+```
+__global__ void reduceUnrolling4(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x * 4 + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x * 4;
+
+    // unrolling 4
+    if (idx + 3 * blockDim.x < n){
+        int a1 = g_idata[idx];
+        int a2 = g_idata[idx + blockDim.x];
+        int a3 = g_idata[idx + 2 * blockDim.x];
+        int a4 = g_idata[idx + 3 * blockDim.x];
+        g_idata[idx] = a1 + a2 + a3 + a4;
+    }
+    __syncthreads();
+
+    // in-place reduction in global memory
+    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
+        if (tid < stride) {
+            idata[tid] += idata[tid + stride];
+        }
+        __syncthreads(); 
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+```
+__global__ void reduceUnrolling8(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x * 8 + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x * 8;
+
+    // unrolling 8
+    if (idx + 7 * blockDim.x < n) {
+        int a1 = g_idata[idx];
+        int a2 = g_idata[idx + blockDim.x];
+        int a3 = g_idata[idx + 2 * blockDim.x];
+        int a4 = g_idata[idx + 3 * blockDim.x];
+        int a5 = g_idata[idx + 4 * blockDim.x];
+        int a6 = g_idata[idx + 5 * blockDim.x];
+        int a7 = g_idata[idx + 6 * blockDim.x];
+        int a8 = g_idata[idx + 7 * blockDim.x];
+        g_idata[idx] = a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8;
+    }
+    __syncthreads();
+
+    // in-place reduction in global memory
+    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
+        if (tid < stride) {
+            idata[tid] += idata[tid + stride];
+        }
+        __syncthreads(); 
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+### 5.3 Reducing with unrolled wraps  
