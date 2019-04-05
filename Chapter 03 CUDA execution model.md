@@ -16,7 +16,7 @@
 - [5. Unrolling loops](#5-unrolling-loops)
   - [5.1 Basic idea of loop unrolling](#51-basic-idea-of-loop-unrolling)
   - [5.2 Parellel reduction with loop unrolling](#52-parellel-reduction-with-loop-unrolling)
-  - [5.3 Reducing with unrolled wraps](#53-reducing-with-unrolled-wraps)
+  - [5.3 Parellel reduction with unrolled wraps](#53-parellel-reduction-with-unrolled-wraps)
 
 <h1>CUDA execution model</h1>   
 
@@ -418,7 +418,7 @@ A: Suppose block size is 512 (16 wraps). In the first iteration, the first 8 wra
 
 Q: Is this implementation perfect?  
 A: No. Imagine in the last several iterations, the number of active threads < 32, there will be divergence.  
-How to deal with this? See [*5.3 Reducing with unrolled wraps*]()  
+How to deal with this? See [*5.3 Reducing with unrolled wraps*](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#53-reducing-with-unrolled-wraps)  
 
 ### 4.3 Reducing with interleaved pairs  
 
@@ -574,4 +574,4 @@ __global__ void reduceUnrolling8(int *g_idata, int * g_odata, const int n) {
 }
 ```
 
-### 5.3 Reducing with unrolled wraps  
+### 5.3 Parellel reduction with unrolled wraps  
