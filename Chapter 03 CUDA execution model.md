@@ -580,8 +580,53 @@ Now let's consider the following situation: in the last few iterations, the numb
 1. There will be divergence in this case.  
 2. Because warp execution is SIMT, there is **implicit intra-warp synchronization** after each instruction.  
 
-Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active wrap.  
+Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active wrap. (The *stall_sync* metric in nvprof can be used to verify that fewer warps are stalling due to *__syncthreads* synchronization.)  
 
 ```
+__global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x * 8 + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
 
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x * 8;
+
+    // unrolling 8
+    if (idx + 7 * blockDim.x < n) {
+        int a1 = g_idata[idx];
+        int a2 = g_idata[idx + blockDim.x];
+        int a3 = g_idata[idx + 2 * blockDim.x];
+        int a4 = g_idata[idx + 3 * blockDim.x];
+        int a5 = g_idata[idx + 4 * blockDim.x];
+        int a6 = g_idata[idx + 5 * blockDim.x];
+        int a7 = g_idata[idx + 6 * blockDim.x];
+        int a8 = g_idata[idx + 7 * blockDim.x];
+        g_idata[idx] = a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8;
+    }
+    __syncthreads();
+
+    // in-place reduction in global memory
+    for (int stride = blockDim.x / 2; stride > 32; stride >>= 1) {
+        if (tid < stride) {
+            idata[tid] += idata[tid + stride];
+        }
+        __syncthreads(); 
+    }
+
+    // unrolling wrap
+    if (tid < 32) {
+        volatile int *vmem = idata;
+        vmem[tid] += vmem[tid + 32];
+        vmem[tid] += vmem[tid + 16];
+        vmem[tid] += vmem[tid +  8];
+        vmem[tid] += vmem[tid +  4];
+        vmem[tid] += vmem[tid +  2];
+        vmem[tid] += vmem[tid +  1];
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
 ```
+Note that the variable vmem is declared with the volatile qualifier, which tells the compiler that
+it must store *vmem[tid]* back to global memory **with every assignment**. If the volatile qualifier
+is omitted, this code will not work correctly because the compiler or cache may optimize out some reads or writes to global or shared memory.   
