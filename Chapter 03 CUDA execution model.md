@@ -17,6 +17,9 @@
   - [5.1 Basic idea of loop unrolling](#51-basic-idea-of-loop-unrolling)
   - [5.2 Parellel reduction with loop unrolling](#52-parellel-reduction-with-loop-unrolling)
   - [5.3 Parellel reduction with unrolled wraps](#53-parellel-reduction-with-unrolled-wraps)
+  - [5.4 Complete unrolling](#54-complete-unrolling)
+  - [5.5 Template functions](#55-template-functions)
+- [Dynamic parallelism](#dynamic-parallelism)
 
 <h1>CUDA execution model</h1>   
 
@@ -616,7 +619,9 @@ __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
     // unrolling wrap
     if (tid < 32) {
         volatile int *vmem = idata;
-        vmem[tid] += vmem[tid + 32];
+        vmem[tid] += vmem[tid + 32]; 
+        // intra-warp synchronization: all threads in the wrap will finish this instruction before going to the next
+
         vmem[tid] += vmem[tid + 16];
         vmem[tid] += vmem[tid +  8];
         vmem[tid] += vmem[tid +  4];
@@ -630,3 +635,120 @@ __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
 Note that the variable vmem is declared with the volatile qualifier, which tells the compiler that
 it must store *vmem[tid]* back to global memory **with every assignment**. If the volatile qualifier
 is omitted, this code will not work correctly because the compiler or cache may optimize out some reads or writes to global or shared memory.   
+
+Why not unroll wraps like this:  
+
+```
+if (tid < 32) {
+        int a1 = idata[tid];
+        int a2 = idata[tid + 32];
+        idata[tid] = a1 + a2;
+    }
+
+    if (tid < 16) {
+        int a1 = idata[tid];
+        int a2 = idata[tid + 16];
+        idata[tid] = a1 + a2;
+    }
+
+    if (tid < 8) {
+        int a1 = idata[tid];
+        int a2 = idata[tid + 8];
+        idata[tid] = a1 + a2;
+    }
+
+    if (tid < 4) {
+        int a1 = idata[tid];
+        int a2 = idata[tid + 4];
+        idata[tid] = a1 + a2;
+    }
+
+    if (tid < 2) {
+        int a1 = idata[tid];
+        int a2 = idata[tid + 2];
+        idata[tid] = a1 + a2;
+    }
+
+    if (tid < 1) {
+        int a1 = idata[tid];
+        int a2 = idata[tid + 1];
+        idata[tid] = a1 + a2;
+    }
+```
+
+because there are at least 32 threads scheduled, even if the used threads are less than 32, so such unroll will not save more time.  
+
+### 5.4 Complete unrolling  
+
+This part can be further unrolled because we know the number of iterations prior compiling.  
+For GeForce GTX 1080 Ti, the maximum number of threads per block is 1024.   
+
+```
+for (int stride = blockDim.x / 2; stride > 32; stride >>= 1) {
+    if (tid < stride) {
+        idata[tid] += idata[tid + stride];
+    }
+    __syncthreads(); 
+}
+```
+
+unrolled as:  
+
+```
+if (blockDim.x >= 1024 && tid < 512) idata[tid] += idata[tid + 512];
+__syncthreads();
+
+if (blockDim.x >= 512 && tid < 256) idata[tid] += idata[tid + 256];
+__syncthreads();
+
+if (blockDim.x >= 256 && tid < 128) idata[tid] += idata[tid + 128];
+__syncthreads();
+
+if (blockDim.x >= 128 && tid < 64) idata[tid] += idata[tid + 64];
+__syncthreads();
+```
+
+### 5.5 Template functions  
+
+Define a template function using block size as template. Modify the following code:  
+
+```
+if (blockDim.x >= 1024 && tid < 512) idata[tid] += idata[tid + 512];
+__syncthreads();
+
+if (blockDim.x >= 512 && tid < 256) idata[tid] += idata[tid + 256];
+__syncthreads();
+
+if (blockDim.x >= 256 && tid < 128) idata[tid] += idata[tid + 128];
+__syncthreads();
+
+if (blockDim.x >= 128 && tid < 64) idata[tid] += idata[tid + 64];
+__syncthreads();
+```
+
+On host side, must invoke the kernel using switch-case:  
+
+```
+switch (blockSize) {
+    case 1024:
+        reduceCompleteUnroll<1024><<<grid.x / 8, block>>>(d_idata, d_odata, evenSize);
+        break;
+    case 512:
+        reduceCompleteUnroll<512><<<grid.x / 8, block>>>(d_idata, d_odata, evenSize);
+        break;
+    case 256:
+        reduceCompleteUnroll<256><<<grid.x / 8, block>>>(d_idata, d_odata, evenSize);
+        break;
+    case 128:
+        reduceCompleteUnroll<128><<<grid.x / 8, block>>>(d_idata, d_odata, evenSize);
+        break;
+    case 64:
+        reduceCompleteUnroll<64><<<grid.x / 8, block>>>(d_idata, d_odata, evenSize);
+        break;
+}
+```
+
+Why template function is more efficient?  
+The *if* statements that check the block size will be evaluated at compile time and **removed if the condition is not true**. Also, the kernel must be called with the switch-case structure as shown above. This allows the compiler to automatically optimize code for particular block sizes, but means it is only valid to launch this kernel with certain block sizes.   
+
+## Dynamic parallelism  
