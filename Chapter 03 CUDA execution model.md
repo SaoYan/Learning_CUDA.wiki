@@ -20,6 +20,7 @@
   - [5.4 Complete unrolling](#54-complete-unrolling)
   - [5.5 Template functions](#55-template-functions)
 - [Dynamic parallelism](#dynamic-parallelism)
+  - [Nested execution](#nested-execution)
 
 <h1>CUDA execution model</h1>   
 
@@ -30,8 +31,7 @@ How to maximize the performance?
   * (and at the same time) Should be aware of the limitation of conpute resources. (refer to *3.3 Resource partitioning*)   
 * Choose proper grid and block dimension   
 ![](asset/ch3_15.png)  
-* Proper synchronization (refer to 3.5)  
-* Keep scalability in mind (refer to 3.5)  
+* Unrolling loops to expose more parallelism (refer to *5. Unrolling loops*)  
 
 
 Some advanced features of GPU for better performance (refer to *1 GPU hardware architecture overview*) 
@@ -752,3 +752,14 @@ Why template function is more efficient?
 The *if* statements that check the block size will be evaluated at compile time and **removed if the condition is not true**. Also, the kernel must be called with the switch-case structure as shown above. This allows the compiler to automatically optimize code for particular block sizes, but means it is only valid to launch this kernel with certain block sizes.   
 
 ## Dynamic parallelism  
+
+CUDA Dynamic Parallelism allows new GPU kernels to be created and synchronized directly on the GPU.  
+* Using dynamic parallelism can make your **recursive algorithm** more transparent and easier to understand.   
+* With dynamic parallelism, you can **postpone the decision of exactly how many blocks and grids to create on a GPU until runtime**, taking advantage of the GPU hardware schedulers and load balanc- ers dynamically and adapting in response to data-driven decisions or workloads.  
+* The ability to create work directly from the GPU can also **reduce the need to transfer execution control and data between the host and device**, as launch configuration decisions can be made at runtime by threads executing on the device.  
+
+![](asset/ch3_3.png)  
+
+Example below: a recursive reduction kernel  
+
+### Nested execution  
