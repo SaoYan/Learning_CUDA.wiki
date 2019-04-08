@@ -776,8 +776,6 @@ CUDA Dynamic Parallelism allows new GPU kernels to be created and synchronized d
 
 ### 6.1 Nested Hello World on the GPU  
 
-![](asset/ch3_24.png)  
-
 ```
 __global__ void nestedHelloWorld(const int size, int depth) {
     printf("Recursion level %d: Hello World from thread %d block %d\n", depth, threadIdx.x, blockIdx.x);
@@ -795,10 +793,82 @@ __global__ void nestedHelloWorld(const int size, int depth) {
 ```
 
 Compiling:  
+```
+nvcc nestedHelloWorld.cu -o nestedHelloWorld -arch=sm_61 -lcudadevrt -rdc=true
+```
+
 * *-arch=sm_61*: dynamic parallelism is only allowed on the compute_35 architecture or above  
 * *-lcudadevrt*: explicitly link with *-lcudadevrt* as dynamic parallelism is supported by the device runtime library  
 * *-rdc=true*: forces the generation of relocatable device code, a requirement for dynamic parallelism  
 
+1. *./nestedHelloWorld*  
+
+![](asset/ch3_24.png)  
+
 ```
-nvcc nestedHelloWorld.cu -o nestedHelloWorld -arch=sm_61 -lcudadevrt -rdc=true
+Recursion level 0: Hello World from thread 0 block 0
+Recursion level 0: Hello World from thread 1 block 0
+Recursion level 0: Hello World from thread 2 block 0
+Recursion level 0: Hello World from thread 3 block 0
+Recursion level 0: Hello World from thread 4 block 0
+Recursion level 0: Hello World from thread 5 block 0
+Recursion level 0: Hello World from thread 6 block 0
+Recursion level 0: Hello World from thread 7 block 0
+-------> nested execution depth: 0
+Recursion level 1: Hello World from thread 0 block 0
+Recursion level 1: Hello World from thread 1 block 0
+Recursion level 1: Hello World from thread 2 block 0
+Recursion level 1: Hello World from thread 3 block 0
+-------> nested execution depth: 1
+Recursion level 2: Hello World from thread 0 block 0
+Recursion level 2: Hello World from thread 1 block 0
+-------> nested execution depth: 2
+Recursion level 3: Hello World from thread 0 block 0
 ```
+
+2. *./nestedHelloWorld 2*  
+
+![](asset/ch3_25.png)  
+
+```
+Execution Configuration: grid 2 block 8
+Recursion level 0: Hello World from thread 0 block 1
+Recursion level 0: Hello World from thread 1 block 1
+Recursion level 0: Hello World from thread 2 block 1
+Recursion level 0: Hello World from thread 3 block 1
+Recursion level 0: Hello World from thread 4 block 1
+Recursion level 0: Hello World from thread 5 block 1
+Recursion level 0: Hello World from thread 6 block 1
+Recursion level 0: Hello World from thread 7 block 1
+Recursion level 0: Hello World from thread 0 block 0
+Recursion level 0: Hello World from thread 1 block 0
+Recursion level 0: Hello World from thread 2 block 0
+Recursion level 0: Hello World from thread 3 block 0
+Recursion level 0: Hello World from thread 4 block 0
+Recursion level 0: Hello World from thread 5 block 0
+Recursion level 0: Hello World from thread 6 block 0
+Recursion level 0: Hello World from thread 7 block 0
+-------> nested execution depth: 0
+-------> nested execution depth: 0
+Recursion level 1: Hello World from thread 0 block 0
+Recursion level 1: Hello World from thread 1 block 0
+Recursion level 1: Hello World from thread 2 block 0
+Recursion level 1: Hello World from thread 3 block 0
+Recursion level 1: Hello World from thread 0 block 0
+Recursion level 1: Hello World from thread 1 block 0
+Recursion level 1: Hello World from thread 2 block 0
+Recursion level 1: Hello World from thread 3 block 0
+-------> nested execution depth: 1
+-------> nested execution depth: 1
+Recursion level 2: Hello World from thread 0 block 0
+Recursion level 2: Hello World from thread 1 block 0
+Recursion level 2: Hello World from thread 0 block 0
+Recursion level 2: Hello World from thread 1 block 0
+-------> nested execution depth: 2
+-------> nested execution depth: 2
+Recursion level 3: Hello World from thread 0 block 0
+Recursion level 3: Hello World from thread 0 block 0
+```
+
+Q: Why are the block ID for the child grids all 0?   
+A: The launch configuration within the parent kernel is **nestedHelloWorld<<<1, nthreads>>>(nthreads, depth+1);** While the parent grid contains two blocks, all nested child grids still contain only one.  
