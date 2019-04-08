@@ -1,5 +1,5 @@
 - [1. GPU memory and threads](#1-gpu-memory-and-threads)
-  - [1.1 API for GPU memory op](#11-api-for-gpu-memory-op)
+  - [1.1 API for GPU memory operation](#11-api-for-gpu-memory-operation)
   - [1.2 GPU thread hierarchy abstraction and memory structure](#12-gpu-thread-hierarchy-abstraction-and-memory-structure)
 - [2. CUDA kernel](#2-cuda-kernel)
   - [2.1 Writing CUDA kernel](#21-writing-cuda-kernel)
@@ -26,7 +26,7 @@ CUDA programming structure
 
 ## 1. GPU memory and threads
 
-### 1.1 API for GPU memory op  
+### 1.1 API for GPU memory operation  
 
 ![](asset/ch2_1.png)  
 

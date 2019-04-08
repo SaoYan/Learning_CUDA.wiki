@@ -19,8 +19,8 @@
   - [5.3 Parellel reduction with unrolled wraps](#53-parellel-reduction-with-unrolled-wraps)
   - [5.4 Complete unrolling](#54-complete-unrolling)
   - [5.5 Template functions](#55-template-functions)
-- [Dynamic parallelism](#dynamic-parallelism)
-  - [Nested execution](#nested-execution)
+- [6. Dynamic parallelism](#6-dynamic-parallelism)
+  - [6.1 Nested Hello World on the GPU](#61-nested-hello-world-on-the-gpu)
 
 <h1>CUDA execution model</h1>   
 
@@ -751,7 +751,9 @@ switch (blockSize) {
 Why template function is more efficient?  
 The *if* statements that check the block size will be evaluated at compile time and **removed if the condition is not true**. Also, the kernel must be called with the switch-case structure as shown above. This allows the compiler to automatically optimize code for particular block sizes, but means it is only valid to launch this kernel with certain block sizes.   
 
-## Dynamic parallelism  
+## 6. Dynamic parallelism  
+
+1. Basic concepts  
 
 CUDA Dynamic Parallelism allows new GPU kernels to be created and synchronized directly on the GPU.  
 * Using dynamic parallelism can make your **recursive algorithm** more transparent and easier to understand.   
@@ -760,6 +762,43 @@ CUDA Dynamic Parallelism allows new GPU kernels to be created and synchronized d
 
 ![](asset/ch3_3.png)  
 
-Example below: a recursive reduction kernel  
+2. Basic rules  
 
-### Nested execution  
+* A child grid must complete before the parent thread, parent thread block, or parent grids are considered complete. A parent is not con- sidered complete until all of its child grids have completed.  
+* If the invoking threads do not explicitly synchronize on the launched child grids, the runtime guarantees an implicit synchronization between the parent and child. (In this figure below, a barrier is set in the parent thread to explicitly synchronize with its child grid.)   
+* Grid launches in a device thread are visible across a thread block. This means that a thread may synchronize on the child grids launched by that thread or by other threads in the same thread block.  
+* When a parent launches a child grid, the child is not guaranteed to begin execution until the parent thread block explicitly synchronizes on the child.  
+  * Parent and child grids have concurrent access to global memory, with weak consistency guarantees between child and parent. There are two points in the execution of a child grid when its view of memory is fully consistent with the parent thread: at the start of a child grid, and when the child grid completes.   
+  * All global memory operations in the parent thread prior to a child grid invocation are guaranteed to be visible to the child grid. All memory operations of the child grid are guaranteed to be visible to the parent after the parent has synchronized on the child grid’s completion.  
+  * Shared and local memory are private to a thread block or thread, respectively, and are not visible or coherent between parent and child.   
+
+![](asset/ch3_23.png)  
+
+### 6.1 Nested Hello World on the GPU  
+
+![](asset/ch3_24.png)  
+
+```
+__global__ void nestedHelloWorld(const int size, int depth) {
+    printf("Recursion level %d: Hello World from thread %d block %d\n", depth, threadIdx.x, blockIdx.x);
+    if (size == 1) return;
+
+    // reduce block size to half
+    int nthreads = size >> 1;
+
+    // thread 0 launches child grid recursively
+    if(threadIdx.x == 0 && nthreads > 0) {
+        nestedHelloWorld<<<1, nthreads>>>(nthreads, depth+1);
+        printf("-------> nested execution depth: %d\n", depth);
+    }
+}
+```
+
+Compiling:  
+* *-arch=sm_61*: dynamic parallelism is only allowed on the compute_35 architecture or above  
+* *-lcudadevrt*: explicitly link with *-lcudadevrt* as dynamic parallelism is supported by the device runtime library  
+* *-rdc=true*: forces the generation of relocatable device code, a requirement for dynamic parallelism  
+
+```
+nvcc nestedHelloWorld.cu -o nestedHelloWorld -arch=sm_61 -lcudadevrt -rdc=true
+```
