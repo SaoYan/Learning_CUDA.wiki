@@ -22,6 +22,7 @@
 - [6. Dynamic parallelism](#6-dynamic-parallelism)
   - [6.1 Nested Hello World on the GPU](#61-nested-hello-world-on-the-gpu)
   - [6.2 Nested reduction](#62-nested-reduction)
+  - [6.3 Summary](#63-summary)
 
 <h1>CUDA execution model</h1>   
 
@@ -973,5 +974,28 @@ Modification: currently, the dynamic parallelism is in the form of left figure, 
 3. Third try  
 
 ```
+__global__ void gpuRecursiveReduce2 (int *g_idata, int *g_odata, const int stride, const int blkDim) {
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blkDim;
 
+    // stop condition
+    if (stride == 1 && threadIdx.x == 0) {
+        g_odata[blockIdx.x] = idata[0] + idata[1];
+        return;
+    }
+
+    // in place reduction
+    idata[threadIdx.x] += idata[threadIdx.x + stride];
+
+    // nested invocation to generate child grids
+    if(threadIdx.x == 0 && blockIdx.x == 0) {
+        gpuRecursiveReduce2<<<gridDim.x, stride / 2>>>(g_idata, g_odata, stride / 2, blkDim);
+    }
+}
 ```
+
+### 6.3 Summary  
+
+* Avoiding a large number of nested invocations helps reduce overhead and improve performance.   
+* Synchronization is very important for both performance and correctness, but reducing the number of in-block synchronizations will likely lead to more efficient nested kernels.  
+* Because the device runtime system reserves extra memory at each nesting level, the maximum number of kernel nestings will likely be limited.   
