@@ -23,6 +23,9 @@
   - [6.1 Nested Hello World on the GPU](#61-nested-hello-world-on-the-gpu)
   - [6.2 Nested reduction](#62-nested-reduction)
   - [6.3 Summary](#63-summary)
+- [7 Notes of exercises](#7-notes-of-exercises)
+  - [Ex 3](#ex-3)
+  - [Ex 4](#ex-4)
 
 <h1>CUDA execution model</h1>   
 
@@ -999,3 +1002,29 @@ __global__ void gpuRecursiveReduce2 (int *g_idata, int *g_odata, const int strid
 * Avoiding a large number of nested invocations helps reduce overhead and improve performance.   
 * Synchronization is very important for both performance and correctness, but reducing the number of in-block synchronizations will likely lead to more efficient nested kernels.  
 * Because the device runtime system reserves extra memory at each nesting level, the maximum number of kernel nestings will likely be limited.   
+* Metrics mentioned in this chapter 
+  * branch_efficiency: NON-divergent branches / total branches  
+  * stall_sync: warps that are stalling due to *__syncthreads*  
+  * dram_read_throughput: device memory read throughput   
+  * *achieved_occupancy*: the average active warps per cycle / the maximum number of warps supported on an SM  
+  * *gld_throughput*: global memory load throughput; *gst_throughput*: global memory store throughput   
+  * *gld_efficiency*: requested global load throughput / required global load throughput. It measures how well the application’s load operations use device memory bandwidth (if the throughput is high but the efficiency is low, the performance will still not be good). Similar: *gst_efficiency*: measures memory store operations  
+* Events mentioned in this chapter  
+  * branch  
+  * divergent_branch
+
+## 7 Notes of exercises  
+
+### Ex 3  
+
+This exercise is a good example to understand various metircs.   
+
+![](asset/ch3_28.png)  
+![](asset/ch3_29.png)  
+
+Use metrics to explain the performance difference:  
+![](asset/ch3_30.png)  
+
+### Ex 4  
+
+![](asset/ch3_31.png)  
