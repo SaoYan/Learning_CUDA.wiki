@@ -964,3 +964,14 @@ __global__ void gpuRecursiveReduceNosync (int *g_idata, int *g_odata, const int 
     }
 }
 ```
+
+The performance is still poor due to overhead caused by the large number of child grid launches.
+
+Modification: currently, the dynamic parallelism is in the form of left figure, where each parent block invokes a child grid, resulting in a large number of child grid launches. Instead, we can take the form of right figure, where only the first parent block invokes child grid.   
+![](asset/ch3_27.png)   
+
+3. Third try  
+
+```
+
+```
