@@ -25,7 +25,7 @@
   - [6.3 Summary](#63-summary)
 - [7 Notes of exercises](#7-notes-of-exercises)
   - [Ex 3](#ex-3)
-  - [Ex 4](#ex-4)
+  - [Ex 5 & 6](#ex-5--6)
 
 <h1>CUDA execution model</h1>   
 
@@ -1025,6 +1025,11 @@ This exercise is a good example to understand various metircs.
 Use metrics to explain the performance difference:  
 ![](asset/ch3_30.png)  
 
-### Ex 4  
+### Ex 5 & 6  
 
 ![](asset/ch3_31.png)  
+
+1. The performance is similar to integer reduction. (Actually, on older GPU architectures, contention for floating-point arithmetic logic units may lead to a loss in performance. However, on many GPUs there will be no difference in performance.)   
+2. The reduction results of float are different from each other:  
+![](asset/ch3_32.png)  
+Calm down, there is no bug in the code. Read this: [浮点数float累加误差分析与解决](https://blog.csdn.net/zhrh0096/article/details/38589067)  
