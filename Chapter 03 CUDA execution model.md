@@ -31,6 +31,8 @@
 
 How to maximize the performance?  
 * Avoid wrap divergence (refer to *3.2 Wrap divergence*, *4. Avoiding branch divergence*)  
+  * **Note** The size of the innermost dimension of a thread block (ie. blockDim.x) plays a key role in performance. For example, block(256,1) will outperform block(1,256), because the in the former configuration the innermost dimension is a multiple of 32.  
+
 * Striking a balance between latency hiding and resource utilization
   * Maximize the number of active wraps to hide latency (refer to *3.4 Latency hiding*)   
   * (and at the same time) Should be aware of the limitation of conpute resources. (refer to *3.3 Resource partitioning*)   
