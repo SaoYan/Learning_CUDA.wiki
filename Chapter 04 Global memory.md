@@ -2,7 +2,12 @@
   - [1.1 Memory hierarchy](#11-memory-hierarchy)
   - [1.2 CUDA memory model](#12-cuda-memory-model)
     - [Registers](#registers)
-    - [](#)
+    - [Local memory](#local-memory)
+    - [Shared memory](#shared-memory)
+    - [Constant memory](#constant-memory)
+    - [Texture Memory](#texture-memory)
+    - [Global Memory](#global-memory)
+    - [GPU caches](#gpu-caches)
 
 <h1>Global memory</h1>   
 
@@ -36,11 +41,10 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 ![](asset/ch4_2.png)  
 
 * Shared memory: owned by a block; shared by all threads within the block  
-* Local memory: owned by a thread  
+* Local memory & register: owned by a thread  
 * Global memory: accessible to all threads  
 * Constant and texture memory: accessible to all threads; **read-only**  
-
-(need a table: what is stored; lifespan; )
+* speed: registers > shared memory > local memory ~ global memory
 
 #### Registers  
 
@@ -49,10 +53,14 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
   * An automatic variable declared in a kernel without any other type qualifiers is generally stored in a register.   
   * Arrays declared in a kernel may also be stored in registers, but only if the indices used to reference the array are constant and can be deter- mined at compile time.  
 * Lifespan: the same as the corresponding kernel  
-* How to influence the performance?  
+* What's influence to performance?  
   * fewer registers in your kernels --> may allow more thread blocks to reside on an SM --> increase occupancy  
   * If a kernel uses more registers than the hardware limit, the excess registers will spill over to local memory, which can have adverse performance consequences.  
-* How to control the resources?  
+* How to query info / control the resources?  
+  * The following compiling option will print the number of registers, bytes of shared memory, and bytes of constant memory used by each thread.  
+  ```
+  nvcc ..... -Xptxas -v,-abi=no
+  ```
   * providing additional information for each kernel to the compiler in the form of launch bounds  
   ```
     __global__ void
@@ -62,9 +70,63 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
   ```
   * specifying maximum number of registers used by all kernels in a compilation unit using the *maxrregcount* compiler option; e.g.
   ```
-  nvcc xxxx.cu -o xxxx -maxrregcount=32
+  nvcc .... -maxrregcount=32
   ```
   Note that the restriction set by *maxrregcount* is ignored for any kernels that have launch bounds specified.  
 
+#### Local memory  
 
-#### 
+* Hardware view:  
+  * Values spilled to local memory reside in the **same physical location as global memory.**  
+  * For GPUs with compute capability 2.0 and higher, local memory data is also cached in a per-SM L1 and per-device L2 cache.  
+* What are stored in local memory? (in general: variables that are eligible for registers but cannot fit into the register space) Variables that the compiler is likely to place in local memory are:   
+  * Local arrays referenced with indices whose values cannot be determined at compiletime.   
+  * Large local structures or arrays that would consume too much register space.  
+  * Any variable that does not fit within the kernel register limit.   
+
+#### Shared memory  
+
+* Hardware view: Shared memory is on-chip (so is fast then local/global memory); the L1 cache and shared memory for an SM use the same 64 KB of on-chip memory.  
+* What are stored in local memory? Variables decorated with **__shared__**  
+* Lifespan: same as the corresponding block  
+* What's the influence to the performance?  
+  * Each SM has a limited amount of shared memory that is partitioned among thread blocks. Over-utilizing shared memory will limit the number of active warps.  
+  * Inter-thread communication requires synchronization, but *__syncthreads* may affect performance by forcing the SM to idle frequently.  
+* When to use? **inter-thread communication**. Note: Access to shared memory must be synchronized using **__syncthreads()**  
+* How to query info / control the resources?  
+![](asset/ch4_3.png)  
+
+#### Constant memory  
+
+* Hardware view: A limited amount of constant memory can be declared — 64 KB for all compute capabilities  
+* What are stored in local memory? Variables decorated with **__constant__**
+  * Constant variables must be declared with global scope, outside of any kernels.  
+  * Constant memory must therefore be initialized by the host using:
+  ```
+  cudaError_t cudaMemcpyToSymbol(const void* symbol, const void* src, size_t count);
+  ```
+* Lifespan: the whole application  
+* When to use?  
+  * **USE** when all threads in a warp read from the same memory address; example: a coefficient for a mathematical formula  
+  * **DONOT USE** If each thread in a warp reads from a different address, and only reads once. Reason: a single read from constant memory broadcasts to all threads in a warp.  
+
+#### Texture Memory  
+
+* Hardware view: texture memory is a type of global memory that is accessed through a dedicated read-only cache. The read- only cache includes support for hardware filtering, which can perform floating-point interpolation as part of the read process.  
+* Lifespan: the whole application  
+* When to use? Texture memory is optimized for 2D spatial locality, so threads in a warp that use texture memory to access 2D data will achieve the best performance.  
+
+#### Global Memory  
+
+* Largest, highest-latency  
+* What are stored in local memory?  
+  * dynamically allocate: using **cudaMalloc()** (we've done this often in Chapter 2 & 3)  
+  * statically declare in device code using qualifier **__device__**  
+* Lifespan: the whole application  
+* What's the influence to the performance?  
+  Global memory resides in device memory and is accessible via 32-byte, 64-byte, or 128-byte memory transactions. These memory transactions must be naturally aligned; that is, the first address must be a multiple of 32 bytes, 64 bytes, or 128 bytes. Optimizing memory transactions are vital to obtaining optimal performance. When a warp performs a memory load/store, the number of transactions required to satisfy that request typically depends on the following two factors:  
+  * Distribution of memory addresses across the threads of that warp.  
+  * Alignment of memory addresses per transaction.  
+  In general, the more transactions necessary to satisfy a memory request, the higher the potential for unused bytes to be transferred, causing a reduction in throughput efficiency.
+
+#### GPU caches
