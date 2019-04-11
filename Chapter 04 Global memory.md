@@ -44,7 +44,10 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 * Local memory & register: owned by a thread  
 * Global memory: accessible to all threads  
 * Constant and texture memory: accessible to all threads; **read-only**  
-* speed: registers > shared memory > local memory ~ global memory
+* speed: registers > shared memory > local memory ~ global memory  
+
+![](asset/ch4_6.png)  
+![](asset/ch4_7.png)  
 
 #### Registers  
 
@@ -124,9 +127,8 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
   * statically declare in device code using qualifier **__device__**  
 * Lifespan: the whole application  
 * What's the influence to the performance?  
-  Global memory resides in device memory and is accessible via 32-byte, 64-byte, or 128-byte memory transactions. These memory transactions must be naturally aligned; that is, the first address must be a multiple of 32 bytes, 64 bytes, or 128 bytes. Optimizing memory transactions are vital to obtaining optimal performance. When a warp performs a memory load/store, the number of transactions required to satisfy that request typically depends on the following two factors:  
-  * Distribution of memory addresses across the threads of that warp.  
-  * Alignment of memory addresses per transaction.  
-  In general, the more transactions necessary to satisfy a memory request, the higher the potential for unused bytes to be transferred, causing a reduction in throughput efficiency.
+![](asset/ch4_4.png)  
 
 #### GPU caches
+
+![](asset/ch4_5.png)  
