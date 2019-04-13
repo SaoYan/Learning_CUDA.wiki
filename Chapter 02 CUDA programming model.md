@@ -15,8 +15,6 @@
   - [4.2 Using nvidia-smi to query GPU informatio](#42-using-nvidia-smi-to-query-gpu-informatio)
   - [4.3 Setting devices at runtime](#43-setting-devices-at-runtime)
 
-<h1>Chapter 2 - CUDA programming model</h1>   
-
 CUDA programming structure  
 * allocate GPU mem  
 * copy data from CPU to GPU  
