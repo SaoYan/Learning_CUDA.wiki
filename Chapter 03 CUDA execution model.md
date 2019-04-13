@@ -27,7 +27,7 @@
   - [Ex 3](#ex-3)
   - [Ex 5 & 6](#ex-5--6)
 
-<h1>CUDA execution model</h1>   
+<h1>Chapter 3 - CUDA execution model</h1>   
 
 How to maximize the performance?  
 * Avoid wrap divergence (refer to *3.2 Wrap divergence*, *4. Avoiding branch divergence*)  

@@ -9,7 +9,7 @@
     - [Global Memory](#global-memory)
     - [GPU caches](#gpu-caches)
 
-<h1>Global memory</h1>   
+<h1>Chapter 4 - Global memory</h1>   
 
 ## 1. CUDA memory model  
 
