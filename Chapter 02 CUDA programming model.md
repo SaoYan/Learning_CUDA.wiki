@@ -50,9 +50,9 @@ CUDA programming structure
 ### 2.1 Writing CUDA kernel
 
 * function types in CUDA
-  * The **__device__** and **__host__** qualifierscanbeusedtogether,inwhichcasethefunctionis compiled for both the host and the device.  
-  * **__global__** functions can also be called from devices of compute capability 3.
-  * Kernel is **__global__**  
+  * The **\_\_device\_\_** and **\_\_host\_\_** qualifierscanbeusedtogether,inwhichcasethefunctionis compiled for both the host and the device.  
+  * **\_\_global\_\_** functions can also be called from devices of compute capability 3.
+  * Kernel is **\_\_global\_\_**  
   
 ![](asset/ch2_4.png)  
 

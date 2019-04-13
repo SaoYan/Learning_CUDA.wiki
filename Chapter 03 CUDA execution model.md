@@ -305,11 +305,11 @@ Many CUDA API calls and all kernel launches are asynchronous with respect to the
 
 2. Block-level synchronization: Wait for all threads in a thread block to reach the same point in execution on the device.  
 
-Because warps in a thread block are executed in an undefined order, CUDA provides the ability to synchronize their execution with a block-local barrier. You can mark synchronization points in the kernel using ***__device__ void __syncthreads(void);***  
+Because warps in a thread block are executed in an undefined order, CUDA provides the ability to synchronize their execution with a block-local barrier. You can mark synchronization points in the kernel using ***\_\_device\_\_ void __syncthreads(void);***  
 
-* When __syncthreads is called, each thread in the **same thread block** must wait until all other threads in that thread block have reached this synchronization point.   
+* When *\_\_syncthreads* is called, each thread in the **same thread block** must wait until all other threads in that thread block have reached this synchronization point.   
 * All global and shared memory accesses made by all threads prior to this barrier will be visible to all other threads in the thread block after the barrier.  
-* *__syncthreads* is used to coordinate communication between threads in the same block, but it can negatively affect performance by forcing warps to become idle.  
+* *\_\_syncthreads* is used to coordinate communication between threads in the same block, but it can negatively affect performance by forcing warps to become idle.  
 * There is no thread synchronization among different blocks.  
 
 3. Race conditions (hazards): unordered accesses by multiple threads to the same memory location  
@@ -363,7 +363,7 @@ Implementing neighbored pair approach:
 
 * Use two global memory arrays: one large array for storing the entire array to reduce, and one smaller array for holding the partial sums of each thread block.   
 * The reduction is done in-place, which means that the values in global memory are replaced by partial sums at each step.   
-* *__syncthreads* ensures that all partial sums for every thread in the current iteration have been saved to global memory before any threads in the same thread block enter the next iteration.  
+* *\_\_syncthreads* ensures that all partial sums for every thread in the current iteration have been saved to global memory before any threads in the same thread block enter the next iteration.  
 * Because there is no synchronization between thread blocks, the partial sum produced by each thread block is copied back to the host and summed sequentially there.  
 
 ![](asset/ch3_19.png)  
@@ -588,7 +588,7 @@ Now let's consider the following situation: in the last few iterations, the numb
 1. There will be divergence in this case.  
 2. Because warp execution is SIMT, there is **implicit intra-warp synchronization** after each instruction.  
 
-Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active wrap. (The *stall_sync* metric in nvprof can be used to verify that fewer warps are stalling due to *__syncthreads* synchronization.)  
+Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active wrap. (The *stall_sync* metric in nvprof can be used to verify that fewer warps are stalling due to *\_\_syncthreads* synchronization.)  
 
 ```
 __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {

@@ -8,6 +8,9 @@
     - [Texture Memory](#texture-memory)
     - [Global Memory](#global-memory)
     - [GPU caches](#gpu-caches)
+  - [1.3 Case study - gloal variable](#13-case-study---gloal-variable)
+- [2. Memory management](#2-memory-management)
+  - [2.1 Memory allocation and deallocation](#21-memory-allocation-and-deallocation)
 
 ## 1. CUDA memory model  
 
@@ -130,3 +133,66 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 #### GPU caches
 
 ![](asset/ch4_5.png)  
+
+### 1.3 Case study - gloal variable  
+
+```
+__device__ float devData;
+
+__global__ void checkGlobalVariable() {
+    printf("Device: the value of the global variable is %f\n", devData);
+    devData += 2.0f;
+    __syncthreads();
+} 
+
+int main(int argc, char **argv) {
+    // initialize the global variable
+    float value = 3.14f;
+    cudaMemcpyToSymbol(devData, &value, sizeof(float));
+    printf("Host:   copied %f to the global variable\n", value);
+
+    // invoke kernel
+    checkGlobalVariable<<<1, 64>>>();
+    
+    // copy back to host
+    cudaMemcpyFromSymbol(&value, devData, sizeof(float));
+    printf("Host:   the value changed by the kernel to %f\n", value);
+
+    cudaDeviceReset();
+    return 0;
+}
+```
+
+**Note:** The host code cannot directly access a device variable. 
+* In *cudaMemcpyToSymbol(devData, &value, sizeof(float));* devData is passed as a symbol, not the address of the variable.   
+* This code is wrong: *cudaMemcpy(&devData, &value, sizeof(float),cudaMemcpyHostToDevice);* We cannot use the reference operator & on a device variable from the host, because it is simply a symbol representing the physical location on the GPU.   
+* However, we can acquire the address of a global variable explicitly, then apply *cudaMemcpy*:  
+```
+float *dptr = NULL;
+cudaGetSymbolAddress((void**)&dptr, devData);
+cudaMemcpy(dptr, &value, sizeof(float), cudaMemcpyHostToDevice);
+```
+
+There is a single exception to being able to directly reference GPU memory from the host: **CUDA pinned memory**. Both host code and device code can access pinned memory directly by simply dereferencing a pointer. You will learn about pinned memory in the next section.  
+
+## 2. Memory management  
+
+### 2.1 Memory allocation and deallocation  
+
+```
+cudaError_t cudaMalloc(void **devPtr, size_t count);
+```
+allocates *count* bytes of global memory on the device and returns the location of that memory in pointer *devPtr*.  
+
+```
+cudaError_t cudaMemset(void *devPtr, int value, size_t count);
+```
+fills each of the *count* bytes starting at the device memory address *devPtr* with the
+value stored in the variable value.  
+
+```
+cudaError_t cudaFree(void *devPtr);
+```
+frees the global memory pointed to by *devPtr*.
+
+Device memory allocation and deallocation are expensive operations, so device memory should be reused by applications whenever possible to minimize the impact on overall performance.
