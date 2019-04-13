@@ -88,19 +88,19 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 #### Shared memory  
 
 * Hardware view: Shared memory is on-chip (so is fast then local/global memory); the L1 cache and shared memory for an SM use the same 64 KB of on-chip memory.  
-* What are stored in local memory? Variables decorated with **__shared__**  
+* What are stored in local memory? Variables decorated with **\_\_shared\_\_**  
 * Lifespan: same as the corresponding block  
 * What's the influence to the performance?  
   * Each SM has a limited amount of shared memory that is partitioned among thread blocks. Over-utilizing shared memory will limit the number of active warps.  
-  * Inter-thread communication requires synchronization, but *__syncthreads* may affect performance by forcing the SM to idle frequently.  
-* When to use? **inter-thread communication**. Note: Access to shared memory must be synchronized using **__syncthreads()**  
+  * Inter-thread communication requires synchronization, but *\_\_syncthreads* may affect performance by forcing the SM to idle frequently.  
+* When to use? **inter-thread communication**. Note: Access to shared memory must be synchronized using **\_\_syncthreads()**  
 * How to query info / control the resources?  
 ![](asset/ch4_3.png)  
 
 #### Constant memory  
 
 * Hardware view: A limited amount of constant memory can be declared — 64 KB for all compute capabilities  
-* What are stored in local memory? Variables decorated with **__constant__**
+* What are stored in local memory? Variables decorated with **\_\_constant\_\_**
   * Constant variables must be declared with global scope, outside of any kernels.  
   * Constant memory must therefore be initialized by the host using:
   ```
@@ -122,7 +122,7 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 * Largest, highest-latency  
 * What are stored in local memory?  
   * dynamically allocate: using **cudaMalloc()** (we've done this often in Chapter 2 & 3)  
-  * statically declare in device code using qualifier **__device__**  
+  * statically declare in device code using qualifier **\_\_device\_\_**  
 * Lifespan: the whole application  
 * What's the influence to the performance?  
 ![](asset/ch4_4.png)  
