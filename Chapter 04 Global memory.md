@@ -14,6 +14,7 @@
   - [2.2 Memory transfer](#22-memory-transfer)
   - [2.3 Pinned memory](#23-pinned-memory)
   - [2.4 Zero-copy memory](#24-zero-copy-memory)
+  - [2.5 Unified virtual addressing](#25-unified-virtual-addressing)
 
 ## 1. CUDA memory model  
 
@@ -262,3 +263,6 @@ cudaError_t cudaHostGetDevicePointer(void **pDevice, void *pHost, unsigned int f
 returns a device pointer in *pDevice* that **can be referenced on the device to access mapped, pinned host memory**. The *flag* parameter is reserved for future use. For now, it must be set to zero.  
 
 **Warning**: Using zero-copy memory as a supplement to device memory with frequent read/write operations will significantly slow performance. Because every memory transaction to mapped memory must pass over the PCIe bus, a significant amount of latency is added even when compared to global memory.  
+
+### 2.5 Unified virtual addressing  
+
