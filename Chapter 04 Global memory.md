@@ -19,6 +19,8 @@
 - [3. Memory management patterns](#3-memory-management-patterns)
   - [3.1 Aligned and coalesced access](#31-aligned-and-coalesced-access)
   - [3.2 Global memory reads](#32-global-memory-reads)
+    - [Examples of cached loads](#examples-of-cached-loads)
+    - [Examples of uncached loads](#examples-of-uncached-loads)
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
   - [3.5 Performance tuning](#35-performance-tuning)
@@ -388,7 +390,7 @@ There are two characteristics of device memory accesses that you should strive f
 * Aligned memory accesses: This occur when the first address of a device memory transaction is an **even multiple of the cache granularity** being used to service the transaction (either 32 bytes for L2 cache or 128 bytes for L1 cache). Performing a misaligned load will cause wasted bandwidth.   
 * Coalesced memory accesses: This occur when all 32 threads in a warp access a contiguous chunk of memory.  
 
-To maximize global memory throughput, it is important to organize memory operations to be both aligned and coalesced.  
+To maximize global memory throughput, it is important to organize memory operations to be both aligned and coalesced. Because access patterns are often determined by the algorithm an application implements, it can be challenging to coalesce memory loads for some applications. However, there are techniques that can help to align application memory accesses in most cases.  
 
 Example:  
 
@@ -398,10 +400,14 @@ aligned and coalesced memory access: only a single 128-byte memory transaction i
 misaligned and uncoalesced memory access: there may be as many as three 128-byte memory transactions to read the data from device memory  
 ![](asset/ch4_13.png)  
 
+***
+On Pascal the data access unit is 32B regardless of whether global loads are cached in L1. So it is no longer necessary to turn off L1 caching in order to reduce wasted global memory transactions associated with uncoalesced accesses.
+
+***
 
 ### 3.2 Global memory reads  
 
-1. Examples of cached loads  
+#### Examples of cached loads  
 
 * aligned and coalesced: a single 128-byte transaction is required; bus utilization is 100 percent; no unused data in this transaction.
 ![](asset/ch4_14.png)  
@@ -421,7 +427,7 @@ misaligned and uncoalesced memory access: there may be as many as three 128-byte
 One more thing about L1 cache:  
 ![](asset/ch4_19.png)  
 
-2. Examples of uncached loads  
+#### Examples of uncached loads  
 
 Uncached loads do not pass through the L1 cache and are performed at the granularity of memory segments (32-bytes) and not cache lines (128-bytes). These are more fine-grained loads, and can lead to **better bus utilization for misaligned or uncoalesced memory accesses**.  
 
