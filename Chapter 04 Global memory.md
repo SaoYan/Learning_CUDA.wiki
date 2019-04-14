@@ -14,7 +14,9 @@
   - [2.2 Memory transfer](#22-memory-transfer)
   - [2.3 Pinned memory](#23-pinned-memory)
   - [2.4 Zero-copy memory](#24-zero-copy-memory)
-  - [2.5 Unified virtual addressing](#25-unified-virtual-addressing)
+  - [2.5 Unified virtual addressing (UVA)](#25-unified-virtual-addressing-uva)
+  - [2.6 Unified memory](#26-unified-memory)
+- [3. Memory management patterns](#3-memory-management-patterns)
 
 ## 1. CUDA memory model  
 
@@ -264,5 +266,89 @@ returns a device pointer in *pDevice* that **can be referenced on the device to 
 
 **Warning**: Using zero-copy memory as a supplement to device memory with frequent read/write operations will significantly slow performance. Because every memory transaction to mapped memory must pass over the PCIe bus, a significant amount of latency is added even when compared to global memory.  
 
-### 2.5 Unified virtual addressing  
+### 2.5 Unified virtual addressing (UVA)  
+
+Eligibility: compute capability >= 2.0; CUDA >= 4.0; 64-bit Linux systems  
+
+With UVA, there is no need to acquire the device pointer or manage two pointers to what is physi- cally the same data. For example, the following code   
+
+```
+// allocate zerocpy memory
+cudaHostAlloc((void **)&h_A, nBytes, cudaHostAllocMapped);
+cudaHostAlloc((void **)&h_B, nBytes, cudaHostAllocMapped);
+
+// initialize data at host side
+initialData(h_A, nElem);
+initialData(h_B, nElem);
+
+// pass the pointer to device
+CHECK(cudaHostGetDevicePointer((void **)&d_A, (void *)h_A, 0));
+CHECK(cudaHostGetDevicePointer((void **)&d_B, (void *)h_B, 0));
+
+// execute kernel with zero copy memory
+sumArraysZeroCopy<<<grid, block>>>(d_A, d_B, d_C, nElem);
+```
+
+can be simplified as   
+
+```
+// allocate zero-copy memory
+cudaHostAlloc((void **)&h_A, nBytes, cudaHostAllocMapped); 
+cudaHostAlloc((void **)&h_B, nBytes, cudaHostAllocMapped);
+
+// initialize data at the host side 
+initialData(h_A, nElem); 
+initialData(h_B, nElem);
+
+// invoke the kernel with zero-copy memory  
+// no need to pass the pointer to device
+sumArraysZeroCopy<<<grid, block>>>(h_A, h_B, d_C, nElem);
+```
+
+### 2.6 Unified memory  
+
+Eligibility: CUDA >= 6.0  
+
+Unified Memory creates a pool of managed memory, where each allocation from this memory pool is accessible on both the CPU and GPU with the same memory address (that is, pointer). The underlying system automatically migrates data in the unified memory space between the host and device.  
+
+* Difference from UVA: Unified memory depends on UVA support, but they are entirely different technologies. UVA provides a single virtual memory address space for all processors in the system, i.e same pointer for the **same physical memory**. However, UVA does not automatically migrate data between **different physical locations**.   
+* Difference from zero-copy memory: zero-copy memory is allocated in host memory; unified memory decouples memory and execution spaces  
+
+**Managed memory** refers to Unified Memory allocations that are automatically managed by the underlying system; un-managed memory are explicitly allocated and transferred by the application (such as using *cudaMalloc* and *cudaMemcpy*). **Both types of memory can be used together in the kernel.** The primary difference is that managed memory can be accessed at the host side.
+
+Allocating unified memory:  
+* statically: declare by **\_\_managed\_\_**  
+* dynamically: using  
+```
+cudaError_t cudaMallocManaged(void **devPtr, size_t size, unsigned int flags=0);
+```
+In CUDA 6.0, device code cannot call *cudaMallocManaged*. All managed memory must be dynami- cally allocated from the host or statically declared in global scope.  
+
+An example:  
+
+```
+// allocate unified memory
+float *A, *B, *C;
+cudaMallocManaged((float**)&A, nBytes);
+cudaMallocManaged((float**)&B, nBytes);
+cudaMallocManaged((float**)&C, nBytes);
+
+// initialize data at host side
+initialData(A, nElem);
+initialData(B, nElem);
+memset(C, 0, nBytes);
+
+// launch CUDA kernel
+int threadPerBlock = 1024;
+dim3 block (threadPerBlock);
+dim3 grid((nElem + block.x - 1) / block.x);
+sumArraysOnDevice<<<grid, block>>>(A, B, C, nElem);
+
+// free memory
+cudaFree(A);
+cudaFree(B);
+cudaFree(C);
+```
+
+## 3. Memory management patterns  
 
