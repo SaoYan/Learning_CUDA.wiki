@@ -11,6 +11,9 @@
   - [1.3 Case study - gloal variable](#13-case-study---gloal-variable)
 - [2. Memory management](#2-memory-management)
   - [2.1 Memory allocation and deallocation](#21-memory-allocation-and-deallocation)
+  - [2.2 Memory transfer](#22-memory-transfer)
+  - [2.3 Pinned memory](#23-pinned-memory)
+  - [2.4 Zero-copy memory](#24-zero-copy-memory)
 
 ## 1. CUDA memory model  
 
@@ -195,4 +198,35 @@ cudaError_t cudaFree(void *devPtr);
 ```
 frees the global memory pointed to by *devPtr*.
 
-Device memory allocation and deallocation are expensive operations, so device memory should be reused by applications whenever possible to minimize the impact on overall performance.
+Device memory allocation and deallocation are expensive operations, so device memory should be reused by applications whenever possible to minimize the impact on overall performance.  
+
+### 2.2 Memory transfer  
+
+```
+cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, enum cudaMemcpyKind kind);
+```
+copies *count* bytes from the memory location *src* to the memory location *dst*.  
+
+Data transfers between the host and device can throttle overall application performance if not managed properly.  
+
+### 2.3 Pinned memory  
+
+Allocated host memory is by default pageable, but the GPU cannot safely access data in pageable host memory. When transferring data from pageable host memory to device memory, the CUDA driver first allocates temporary **page-locked**, or **pinned** host memory.  
+
+![](asset/ch4_8.png)  
+
+The CUDA runtime allows you to directly allocate pinned host memory using:  
+```
+cudaError_t cudaMallocHost(void **devPtr, size_t count);
+```
+
+and free allocated pinned memory using:  
+```
+cudaError_t cudaFreeHost(void *ptr);
+```
+
+This function allocates count bytes of host memory that is page-locked and accessible to the device. **Since the pinned memory can be accessed directly by the device, it can be read and written with much higher bandwidth than pageable memory**. However, **allocating excessive amounts of pinned memory might degrade host system performance**, since it reduces the amount of pageable memory available to the host system for storing virtual memory data.  
+
+![](asset/ch4_9.png)  
+
+### 2.4 Zero-copy memory  
