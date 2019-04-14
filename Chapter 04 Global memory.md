@@ -230,3 +230,35 @@ This function allocates count bytes of host memory that is page-locked and acces
 ![](asset/ch4_9.png)  
 
 ### 2.4 Zero-copy memory  
+
+* Zero-copy memory is pinned (non-pageable) memory that is mapped into the device address space. It can be accessed by both host and device.   
+* Advantages of using zero-copy memory:  
+  * Leveraging host memory when there is insufficient device memory.  
+  * Avoiding explicit data transfer between the host and device.  
+  * Improving PCIe transfer rates.  
+* When using zero-copy memory to share data between the host and device, you must **synchronize memory accesses across the host and device**.  
+* Zero-copy memory can be allocated using *cudaHostAlloc* (with *cudaHostAllocMapped* flag)  
+
+```
+cudaError_t cudaHostAlloc(void **pHost, size_t count, unsigned int flags);
+```
+
+and must be freed using  
+
+```
+cudaFreeHost();
+```
+
+* The *flags* parameter of *cudaHostAlloc* enables further configuration of special properties of the allocated memory:  
+  * *cudaHostAllocDefault*: making the behavior of *cudaHostAlloc* identical to *cudaMallocHost*.  
+  * *cudaHostAllocPortable*: setting pinned memory that can be used by all CUDA contexts, not just the one that performed the allocation.  
+  * *cudaHostAllocWriteCombined*: setting **write-combined memory**, which can be transferred across the PCI Express bus more quickly on some system configurations but cannot be read efficiently by most hosts. Write-combined memory is a good option for buffers that will be **written by the host and read by the device** using either mapped pinned memory or host-to-device transfers.  
+  * *cudaHostAllocMapped*: this is the most relevant flag to zero-copy memory; setting host memory that is mapped into the device address space.  
+
+* obtaining the device pointer for mapped pinned memory:  
+```
+cudaError_t cudaHostGetDevicePointer(void **pDevice, void *pHost, unsigned int flags);
+```
+returns a device pointer in *pDevice* that **can be referenced on the device to access mapped, pinned host memory**. The *flag* parameter is reserved for future use. For now, it must be set to zero.  
+
+**Warning**: Using zero-copy memory as a supplement to device memory with frequent read/write operations will significantly slow performance. Because every memory transaction to mapped memory must pass over the PCIe bus, a significant amount of latency is added even when compared to global memory.  
