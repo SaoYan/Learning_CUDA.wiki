@@ -17,6 +17,11 @@
   - [2.5 Unified virtual addressing (UVA)](#25-unified-virtual-addressing-uva)
   - [2.6 Unified memory](#26-unified-memory)
 - [3. Memory management patterns](#3-memory-management-patterns)
+  - [3.1 Aligned and coalesced access](#31-aligned-and-coalesced-access)
+  - [3.2 Global memory reads](#32-global-memory-reads)
+  - [3.3 Global memory writes](#33-global-memory-writes)
+  - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
+  - [3.5 Performance tuning](#35-performance-tuning)
 
 ## 1. CUDA memory model  
 
@@ -352,3 +357,89 @@ cudaFree(C);
 
 ## 3. Memory management patterns  
 
+Similar yo CUDA execution model, memory operations are also issued per warp: each thread in a warp provides a memory address it is loading or storing; the 32 threads in a warp present a single memory access request, which is serviced by one or more device memory transactions.   
+
+Depending on the distribution of memory addresses within a warp, memory accesses can be classified into different patterns:  
+* The access pattern for **memory loads** can be characterized by the following combinations:  
+  * Cached versus uncached: The load is cached if L1 cache is enabled
+  * Aligned versus misaligned: The load is aligned if the first address of a memory access is a even multiple of the cache granularity (either 32 bytes for L2 cache or 128 bytes for L1 cache).  
+  * Coalesced versus uncoalesced: The load is coalesced if a warp accesses a contiguous chunk of data
+* **Memory store** operations are relatively simple. Store operations are only cached in the L2 cache before being sent to device memory.  
+
+### 3.1 Aligned and coalesced access  
+
+![](asset/ch4_11.png)  
+
+All accesses to global memory go through the L2 cache. Many accesses also pass through the L1 cache, depending on the type of access and your GPU's architecture. On architectures that allow the L1 cache to be used for global memory caching, the L1 cache can be explicitly enabled or disabled using compile flag:  
+
+enable:  
+```
+-Xptxas -dlcm=ca
+```
+
+disable:
+```
+-Xptxas -dlcm=cg
+```
+
+If both L1 and L2 caches are used, a memory access is serviced by a 128-byte memory transaction. If only the L2 cache is used, a memory access is serviced by a 32-byte memory transaction.  
+
+There are two characteristics of device memory accesses that you should strive for when optimizing your application
+* Aligned memory accesses: This occur when the first address of a device memory transaction is an **even multiple of the cache granularity** being used to service the transaction (either 32 bytes for L2 cache or 128 bytes for L1 cache). Performing a misaligned load will cause wasted bandwidth.   
+* Coalesced memory accesses: This occur when all 32 threads in a warp access a contiguous chunk of memory.  
+
+To maximize global memory throughput, it is important to organize memory operations to be both aligned and coalesced.  
+
+Example:  
+
+aligned and coalesced memory access: only a single 128-byte memory transaction is required to read the data from device memory  
+![](asset/ch4_12.png)  
+
+misaligned and uncoalesced memory access: there may be as many as three 128-byte memory transactions to read the data from device memory  
+![](asset/ch4_13.png)  
+
+
+### 3.2 Global memory reads  
+
+1. Examples of cached loads  
+
+* aligned and coalesced: a single 128-byte transaction is required; bus utilization is 100 percent; no unused data in this transaction.
+![](asset/ch4_14.png)  
+
+* aligned and coalesced; the referenced addresses are not consecutive by thread ID, but rather randomized within a 128-byte range; Such randomized accesses will not inhibit kernel performance.
+![](asset/ch4_15.png)  
+
+* misaligned and coalesced: two 128-byte transactions are required; bus utilization is 50 percent; half the bytes loaded in these two transactions are unused  
+![](asset/ch4_16.png)  
+
+* all threads in the warp request the same address: but utilization is very low; suppose the value loaded is 4-bytes, the bus utilization is 4 bytes requested / 128 bytes loaded = 3.125%.
+![](asset/ch4_17.png)  
+
+* (worst case) misaligned and uncoalesced: the threads in a warp request 32 addresses scattered across global memory   
+![](asset/ch4_18.png)  
+
+One more thing about L1 cache:  
+![](asset/ch4_19.png)  
+
+2. Examples of uncached loads  
+
+Uncached loads do not pass through the L1 cache and are performed at the granularity of memory segments (32-bytes) and not cache lines (128-bytes). These are more fine-grained loads, and can lead to **better bus utilization for misaligned or uncoalesced memory accesses**.  
+
+* aligned and coalesced (consecutive by thread ID or randomized): addresses for the 128 bytes requested fall within 4 segments   
+![](asset/ch4_20.png)  
+![](asset/ch4_21.png)  
+
+* misaligned and coalesced: 5 segments; bus utilization 80%; Performance is improved with uncached loads compared to cached loads for these types of requests because fewer unrequested bytes are loaded.  
+![](asset/ch4_22.png)  
+
+* all threads in the warp request the same address: bus utilization is 4 bytes requested / 32 bytes loaded = 12.5%, again better than cached load performance in this scenario.  
+![](asset/ch4_23.png)  
+
+* misaligned and uncoalesced  
+![](asset/ch4_24.png)  
+
+### 3.3 Global memory writes  
+
+### 3.4 Array of structures versus structure of arrays  
+
+### 3.5 Performance tuning  
