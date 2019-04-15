@@ -19,8 +19,9 @@
 - [3. Memory management patterns](#3-memory-management-patterns)
   - [3.1 Aligned and coalesced access](#31-aligned-and-coalesced-access)
   - [3.2 Global memory reads](#32-global-memory-reads)
-    - [Examples of cached loads](#examples-of-cached-loads)
-    - [Examples of uncached loads](#examples-of-uncached-loads)
+    - [Cached loads (L1 cache enabled)](#cached-loads-l1-cache-enabled)
+    - [Uncached loads (L2 cache only)](#uncached-loads-l2-cache-only)
+    - [Read-only cache](#read-only-cache)
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
   - [3.5 Performance tuning](#35-performance-tuning)
@@ -401,13 +402,14 @@ misaligned and uncoalesced memory access: there may be as many as three 128-byte
 ![](asset/ch4_13.png)  
 
 ***
+Context:  
 On Pascal the data access unit is 32B regardless of whether global loads are cached in L1. So it is no longer necessary to turn off L1 caching in order to reduce wasted global memory transactions associated with uncoalesced accesses.
 
 ***
 
 ### 3.2 Global memory reads  
 
-#### Examples of cached loads  
+#### Cached loads (L1 cache enabled)  
 
 * aligned and coalesced: a single 128-byte transaction is required; bus utilization is 100 percent; no unused data in this transaction.
 ![](asset/ch4_14.png)  
@@ -427,7 +429,7 @@ On Pascal the data access unit is 32B regardless of whether global loads are cac
 One more thing about L1 cache:  
 ![](asset/ch4_19.png)  
 
-#### Examples of uncached loads  
+#### Uncached loads (L2 cache only)  
 
 Uncached loads do not pass through the L1 cache and are performed at the granularity of memory segments (32-bytes) and not cache lines (128-bytes). These are more fine-grained loads, and can lead to **better bus utilization for misaligned or uncoalesced memory accesses**.  
 
@@ -444,8 +446,53 @@ Uncached loads do not pass through the L1 cache and are performed at the granula
 * misaligned and uncoalesced  
 ![](asset/ch4_24.png)  
 
+#### Read-only cache  
+
+The read-only cache was originally reserved for use by texture memory loads. For GPUs of compute capability >= 3.5, the read-only cache can also support global memory loads as an alternative to the L1 cache.  
+
+The granularity of loads through the read-only cache is 32 bytes. In general, these finer granularity loads are better for scattered reads than the L1 cache.  
+
+Code sample:  
+
+```
+__global__ void copyKernel(int *out, int *in) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    out[idx] = in[idx];
+}
+```
+
+There are two ways to direct memory reads through the read-only cache:  
+
+* Using the function **\_\_ldg**  
+
+```
+__global__ void copyKernel(int *out, int *in) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    out[idx] = __ldg(&in[idx]);
+}
+```
+
+* Applying **const \_\_restrict\_\_** qualifiers to pointers  
+
+```
+__global__ void copyKernel(int * __restrict__ out, const int * __restrict__ in) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    out[idx] = in[idx];
+}
+```
+
 ### 3.3 Global memory writes  
 
+Memory store operations are relatively simple. The L1 cache is not used for store operations on either Fermi or Kepler GPUs. Store operations are only cached in the L2 cache before being sent to device memory. Stores are performed at a 32-byte segment granularity. Memory transactions can be one, two, or four segments at a time.  
+
+* align and coalesced: the store request is serviced by one four-segment transaction
+![](asset/ch4_25.png)  
+
+* aligned and uncoalesced: this store request is serviced by three one-segment transactions  
+![](asset/ch4_26.png)  
+
 ### 3.4 Array of structures versus structure of arrays  
+
+
 
 ### 3.5 Performance tuning  
