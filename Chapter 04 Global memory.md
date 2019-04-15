@@ -69,7 +69,7 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 * Registers are the fastest memory space on a GPU  
 * What is stored in registers?  
   * An automatic variable declared in a kernel without any other type qualifiers is generally stored in a register.   
-  * Arrays declared in a kernel may also be stored in registers, but only if the indices used to reference the array are constant and can be deter- mined at compile time.  
+  * Arrays declared in a kernel may also be stored in registers, but only if the indices used to reference the array are constant and can be determined at compile time.  
 * Lifespan: the same as the corresponding kernel  
 * What's influence to performance?  
   * fewer registers in your kernels --> may allow more thread blocks to reside on an SM --> increase occupancy  
@@ -130,7 +130,7 @@ CUDA memory model exposes many types of programmable memory to you: registers, s
 
 #### Texture Memory  
 
-* Hardware view: texture memory is a type of global memory that is accessed through a dedicated read-only cache. The read- only cache includes support for hardware filtering, which can perform floating-point interpolation as part of the read process.  
+* Hardware view: texture memory is a type of global memory that is accessed through a dedicated read-only cache. The read-only cache includes support for hardware filtering, which can perform floating-point interpolation as part of the read process.  
 * Lifespan: the whole application  
 * When to use? Texture memory is optimized for 2D spatial locality, so threads in a warp that use texture memory to access 2D data will achieve the best performance.  
 
@@ -485,14 +485,42 @@ __global__ void copyKernel(int * __restrict__ out, const int * __restrict__ in) 
 
 Memory store operations are relatively simple. The L1 cache is not used for store operations on either Fermi or Kepler GPUs. Store operations are only cached in the L2 cache before being sent to device memory. Stores are performed at a 32-byte segment granularity. Memory transactions can be one, two, or four segments at a time.  
 
-* align and coalesced: the store request is serviced by one four-segment transaction
+* align and coalesced: 
+the store request is serviced by one four-segment transaction:  
 ![](asset/ch4_25.png)  
+
+the store request is serviced by one two-segment transaction:  
+![](asset/ch4_27.png)  
 
 * aligned and uncoalesced: this store request is serviced by three one-segment transactions  
 ![](asset/ch4_26.png)  
 
 ### 3.4 Array of structures versus structure of arrays  
 
+Consider the following example that stores a set of paired float data elements.  
 
+* Array of structures (AoS)  
+
+```
+struct innerStruct { 
+    float x;
+    float y; 
+};
+
+struct innerStruct myAoS[N];
+```
+
+* Structure of arrays (SoA)  
+
+```
+struct innerArray { 
+    float x[N];
+    float y[N]; 
+};
+
+struct innerArray mySoA;
+```
+
+![](asset/ch4_28.png)  
 
 ### 3.5 Performance tuning  
