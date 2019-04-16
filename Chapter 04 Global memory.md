@@ -24,6 +24,7 @@
     - [Read-only cache](#read-only-cache)
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
+    - [Case study](#case-study)
   - [3.5 Performance tuning](#35-performance-tuning)
 
 ## 1. CUDA memory model  
@@ -499,6 +500,8 @@ the store request is serviced by one two-segment transaction:
 
 Consider the following example that stores a set of paired float data elements.  
 
+![](asset/ch4_28.png)  
+
 * Array of structures (AoS)  
 
 ```
@@ -520,7 +523,45 @@ struct innerArray {
 
 struct innerArray mySoA;
 ```
+* AoS v.s SoA  
+Storing the example data in AoS format on the GPU and performing an operation that only requires the x field would result in a 50 percent loss of bandwidth as y values are implicitly loaded in each 32-byte segment or 128-byte cache line.  
 
-![](asset/ch4_28.png)  
+Many parallel programming paradigms, in particular SIMD-style paradigms, prefer SoA. In CUDA C programming, SoA is also typically preferred because data elements are prearranged for efficient coalesced access to global memory.  
+
+#### Case study  
+
+* AoS  
+
+```
+__global__ void incrementInnerStruct(innerStruct *input, innerStruct *output, const int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) {
+        innerStruct tmp = input[i];
+        tmp.x += 10.f;
+        tmp.y += 20.f;
+        output[i] = tmp;
+    }
+}
+```
+
+Both *gld_efficiency* and *gst_efficiency* are 50 percent, which indicates that both load and store memory requests are replayed for the AoS data layout.  
+
+Reason: Because the fields x and y are stored adjacent in memory and have the same size, every time a memory transaction is performed to load the values of a particular field, exactly half of the bytes loaded must also belong to the other field.  
+
+* SoA  
+
+```
+__global__ void incrementInnerArray(innerArray *input, innerArray * output, const int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) {
+        float tmpx = input->x[i];
+        float tmpy = input->y[i];
+        output->x[i] = tmpx + 10.f;
+        output->y[i] = tmpy + 20.f;
+    }
+}
+```
+
+Both *gld_efficiency* and *gst_efficiency* are 100 percent.  
 
 ### 3.5 Performance tuning  
