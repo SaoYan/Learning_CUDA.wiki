@@ -26,7 +26,7 @@
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
     - [Case study](#case-study)
   - [3.5 Hiding memory latency](#35-hiding-memory-latency)
-    - [Unrolling loops](#unrolling-loops)
+    - [[unconcise] Unrolling](#unconcise-unrolling)
     - [Exposing more parallelism](#exposing-more-parallelism)
 - [4. What bandwith can a kernel achieve](#4-what-bandwith-can-a-kernel-achieve)
 
@@ -573,56 +573,19 @@ Both *gld_efficiency* and *gst_efficiency* are 100 percent.
 
 ### 3.5 Hiding memory latency  
 
-#### Unrolling loops  
-
-base code: misaligned memory load  
-
-```
-__global__ void sumArraysOnDeviceOffset(float *A, float *B, float *C, const int N, const int offset) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    int k = idx + offset;
-    if (k < N) C[idx] = A[k] + B[k];
-}
-```
-
-x2 unrolling  
-
-```
-__global__ void sumArraysOnDeviceOffsetUnroll2(float *A, float *B, float *C, const int n, const int offset) {
-    int i = blockIdx.x * blockDim.x * 2 + threadIdx.x;
-    int k = i + offset;
-    
-    if (k < n) C[i] = A[k] + B[k];
-    if (k + blockDim.x < n) {
-        C[i + blockDim.x] = A[k + blockDim.x] + B[k + blockDim.x];
-    }
-}
-```
-
-x4 unrolling  
-
-```
-__global__ void sumArraysOnDeviceOffsetUnroll4(float *A, float *B, float *C, const int n, const int offset) {
-    int i = blockIdx.x * blockDim.x * 4 + threadIdx.x;
-    int k = i + offset;
-    
-    if (k < n) C[i] = A[k] + B[k];
-    if (k + blockDim.x < n) {
-        C[i + blockDim.x] = A[k + blockDim.x] + B[k + blockDim.x];
-    }
-    if (k + 2 * blockDim.x < n) {
-        C[i + 2 * blockDim.x] = A[k + 2 * blockDim.x] + B[k + 2 * blockDim.x];
-    }
-    if (k + 3 * blockDim.x < n) {
-        C[i + 3 * blockDim.x] = A[k + 3 * blockDim.x] + B[k + 3 * blockDim.x];
-    }
-}
-```
+#### [unconcise] Unrolling  
 
 ***
-Unsolved issue: I didn't observed any performance gain after unrolling.  
+This part is unconcise. Check it here: [https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-makes-performance-worse/](https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-makes-performance-worse/)   
 
-Check it here: [https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-loop-makes-performance-worse/](https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-loop-makes-performance-worse/)  
+Some highlighted replies under this post:  
+> * I have never seen the term unrolling being applied to anything other than loops (which are the only "rolled" form of control transfer) and I have been involved with software engineering for 30 years now.  
+> * For memory-bound code, access patterns can be crucial to achieve the highest possible memory throughput. The original code already uses the most suitable access pattern.  
+> * The process of adding more work-items per thread can improve performance by
+>   1. reducing registers per work-item as two work-items in the same thread may share common values, or
+>   2. adding additional compute work between memory accesses, or
+>   3. potentially eliminating tail effect in a thread block.
+> A simple vector that is memory throughput limited does not benefit from any of the above optimizations. For this code the SM will be at maximum occupancy, all warps will be stalled on memory loads (long_scoreboard), and the SM math pipelines will be mostly idle.  
 
 ***
 
