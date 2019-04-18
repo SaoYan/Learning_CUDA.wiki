@@ -16,7 +16,7 @@
   - [2.4 Zero-copy memory](#24-zero-copy-memory)
   - [2.5 Unified virtual addressing (UVA)](#25-unified-virtual-addressing-uva)
   - [2.6 Unified memory](#26-unified-memory)
-- [3. Memory management patterns](#3-memory-management-patterns)
+- [3. Memory access patterns](#3-memory-access-patterns)
   - [3.1 Aligned and coalesced access](#31-aligned-and-coalesced-access)
   - [3.2 Global memory reads](#32-global-memory-reads)
     - [Cached loads (L1 cache enabled)](#cached-loads-l1-cache-enabled)
@@ -25,7 +25,10 @@
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
     - [Case study](#case-study)
-  - [3.5 Performance tuning](#35-performance-tuning)
+  - [3.5 Hiding memory latency](#35-hiding-memory-latency)
+    - [Unrolling loops](#unrolling-loops)
+    - [Exposing more parallelism](#exposing-more-parallelism)
+- [4. What bandwith can a kernel achieve](#4-what-bandwith-can-a-kernel-achieve)
 
 ## 1. CUDA memory model  
 
@@ -359,7 +362,7 @@ cudaFree(B);
 cudaFree(C);
 ```
 
-## 3. Memory management patterns  
+## 3. Memory access patterns  
 
 Similar yo CUDA execution model, memory operations are also issued per warp: each thread in a warp provides a memory address it is loading or storing; the 32 threads in a warp present a single memory access request, which is serviced by one or more device memory transactions.   
 
@@ -369,6 +372,10 @@ Depending on the distribution of memory addresses within a warp, memory accesses
   * Aligned versus misaligned: The load is aligned if the first address of a memory access is a even multiple of the cache granularity (either 32 bytes for L2 cache or 128 bytes for L1 cache).  
   * Coalesced versus uncoalesced: The load is coalesced if a warp accesses a contiguous chunk of data
 * **Memory store** operations are relatively simple. Store operations are only cached in the L2 cache before being sent to device memory.  
+
+There are two goals to strive for when optimizing device memory bandwidth utilization:  
+* Aligned and coalesced memory accesses that **reduce wasted bandwidth** (3.1-3.4)  
+* Sufficient concurrent memory operations to **hide memory latency** (3.5)  
 
 ### 3.1 Aligned and coalesced access  
 
@@ -564,4 +571,71 @@ __global__ void incrementInnerArray(innerArray *input, innerArray * output, cons
 
 Both *gld_efficiency* and *gst_efficiency* are 100 percent.  
 
-### 3.5 Performance tuning  
+### 3.5 Hiding memory latency  
+
+#### Unrolling loops  
+
+base code: misaligned memory load  
+
+```
+__global__ void sumArraysOnDeviceOffset(float *A, float *B, float *C, const int N, const int offset) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int k = idx + offset;
+    if (k < N) C[idx] = A[k] + B[k];
+}
+```
+
+x2 unrolling  
+
+```
+__global__ void sumArraysOnDeviceOffsetUnroll2(float *A, float *B, float *C, const int n, const int offset) {
+    int i = blockIdx.x * blockDim.x * 2 + threadIdx.x;
+    int k = i + offset;
+    
+    if (k < n) C[i] = A[k] + B[k];
+    if (k + blockDim.x < n) {
+        C[i + blockDim.x] = A[k + blockDim.x] + B[k + blockDim.x];
+    }
+}
+```
+
+x4 unrolling  
+
+```
+__global__ void sumArraysOnDeviceOffsetUnroll4(float *A, float *B, float *C, const int n, const int offset) {
+    int i = blockIdx.x * blockDim.x * 4 + threadIdx.x;
+    int k = i + offset;
+    
+    if (k < n) C[i] = A[k] + B[k];
+    if (k + blockDim.x < n) {
+        C[i + blockDim.x] = A[k + blockDim.x] + B[k + blockDim.x];
+    }
+    if (k + 2 * blockDim.x < n) {
+        C[i + 2 * blockDim.x] = A[k + 2 * blockDim.x] + B[k + 2 * blockDim.x];
+    }
+    if (k + 3 * blockDim.x < n) {
+        C[i + 3 * blockDim.x] = A[k + 3 * blockDim.x] + B[k + 3 * blockDim.x];
+    }
+}
+```
+
+***
+Unsolved issue: I didn't observed any performance gain after unrolling.  
+
+Check it here: [https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-loop-makes-performance-worse/](https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-loop-makes-performance-worse/)  
+
+***
+
+#### Exposing more parallelism  
+
+To expose sufficient parallelism, you should experiment with the grid and block size of a kernel launch to find the best execution configuration for that kernel.  
+
+Experiments in the books are as follows:  
+
+![](asset/ch4_29.png)   
+
+## 4. What bandwith can a kernel achieve   
+
+Basic question: Sometimes a bad access pattern is inherent to the nature of the problem at hand. How good is good enough for such a kernel?   
+
+Case study: using a matrix transpose example to learn how kernel band- width can be adjusted using various tuning techniques.  
