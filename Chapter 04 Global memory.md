@@ -579,12 +579,12 @@ Both *gld_efficiency* and *gst_efficiency* are 100 percent.
 This part is unconcise. Check it here: [https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-makes-performance-worse/](https://devtalk.nvidia.com/default/topic/1050376/cuda-programming-and-performance/unrolling-makes-performance-worse/)   
 
 Some highlighted replies under this post:  
+> The kernel code is limited by memory bandwidth, trying to "save instructions" isn't going to do any good. For memory-bound code, access patterns can be crucial to achieve the highest possible memory throughput, and the unrolled code is already using the most suitable access pattern.  
 > * I have never seen the term unrolling being applied to anything other than loops (which are the only "rolled" form of control transfer) and I have been involved with software engineering for 30 years now.  
-> * For memory-bound code, access patterns can be crucial to achieve the highest possible memory throughput. The original code already uses the most suitable access pattern.  
-> * The process of adding more work-items per thread can improve performance by
->   1. reducing registers per work-item as two work-items in the same thread may share common values, or
->   2. adding additional compute work between memory accesses, or
->   3. potentially eliminating tail effect in a thread block.
+> * The process of adding more work-items per thread can improve performance by  
+>   1. reducing registers per work-item as two work-items in the same thread may share common values 
+>   2. adding additional compute work between memory accesses  
+>   3. potentially eliminating tail effect in a thread block  
 > A simple vector that is memory throughput limited does not benefit from any of the above optimizations. For this code the SM will be at maximum occupancy, all warps will be stalled on memory loads (long_scoreboard), and the SM math pipelines will be mostly idle.  
 
 ***
