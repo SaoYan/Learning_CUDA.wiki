@@ -648,6 +648,9 @@ __global__ void transposeRowCol(float *out, float *in, int nx, int ny) {
 }
 ```
 
+Analysis of kernel 1:  
+![](asset/ch4_32.png)  
+
 CUDA kernel 2 - read by columns (strided access); store by rows (coalesced access)  
 
 ```
