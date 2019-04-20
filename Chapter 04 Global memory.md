@@ -604,6 +604,8 @@ Basic question: Sometimes a bad access pattern is inherent to the nature of the 
 
 Case study: using a matrix transpose example to learn how kernel band- width can be adjusted using various tuning techniques.  
 
+1. Host-side  
+
 Host-side code 1: read by rows (coalesced access); store by columns (strided access)  
 
 ![](asset/ch4_30.png)  
@@ -631,7 +633,7 @@ void transposeHost2(float *out, float *in, const int nx, const int ny) {
 }
 ```
 
-CUDA kernels:  
+2. CUDA kernels:  
 ![](asset/ch4_31.png)  
 
 CUDA kernel 1 - read by rows (coalesced access); store by columns (strided access)  
