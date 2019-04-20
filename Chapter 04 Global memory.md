@@ -603,3 +603,57 @@ Experiments in the books are as follows:
 Basic question: Sometimes a bad access pattern is inherent to the nature of the problem at hand. How good is good enough for such a kernel?   
 
 Case study: using a matrix transpose example to learn how kernel band- width can be adjusted using various tuning techniques.  
+
+Host-side code 1: read by rows (coalesced access); store by columns (strided access)  
+
+![](asset/ch4_30.png)  
+
+```
+void transposeHost1(float *out, float *in, const int nx, const int ny) { 
+    for (int iy = 0; iy < ny; ++iy) {
+        for (int ix = 0; ix < nx; ++ix) { 
+            out[ix*ny+iy] = in[iy*nx+ix];
+        }
+    }
+}
+```
+
+Host-side code 2: read by columns (strided access); store by rows (coalesced access)  
+(switching the two for loops)  
+
+```
+void transposeHost2(float *out, float *in, const int nx, const int ny) { 
+    for (int ix = 0; ix < nx; ++ix) {
+        for (int iy = 0; iy < ny; ++iy) { 
+            out[ix*ny+iy] = in[iy*nx+ix];
+        }
+    }
+}
+```
+
+CUDA kernels:  
+![](asset/ch4_31.png)  
+
+CUDA kernel 1 - read by rows (coalesced access); store by columns (strided access)  
+
+```
+__global__ void transposeRowCol(float *out, float *in, int nx, int ny) {
+    int ix = blockDim.x * blockIdx.x + threadIdx.x;
+    int iy = blockDim.y * blockIdx.y + threadIdx.y;
+    if (ix < nx && iy < ny) {
+        out[ix * ny + iy] = in[iy * nx + ix];
+    }
+}
+```
+
+CUDA kernel 2 - read by columns (strided access); store by rows (coalesced access)  
+
+```
+__global__ void transposeColRow(float *out, float *in, int nx, int ny) {
+    int ix = blockDim.x * blockIdx.x + threadIdx.x;
+    int iy = blockDim.y * blockIdx.y + threadIdx.y;
+    if (ix < nx && iy < ny) {
+        out[iy * nx + ix] = in[ix * ny + iy];
+    }
+}
+```
