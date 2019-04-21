@@ -377,12 +377,12 @@ Why is this and how to solve?
 * [Why is NVIDIA Pascal GPUs slow on running CUDA Kernels when using cudaMallocManaged](https://stackoverflow.com/questions/39782746/why-is-nvidia-pascal-gpus-slow-on-running-cuda-kernels-when-using-cudamallocmana)  
 * [Unified Memory for CUDA Beginners](https://devblogs.nvidia.com/unified-memory-cuda-beginners/)
 
-More about unified memory  
+***
+
+More about unified memory:  
 * [Unified Memory in CUDA 6](https://devblogs.nvidia.com/unified-memory-in-cuda-6/)  
 * [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
 * [Maximizing Unified Memory Performance in CUDA](https://devblogs.nvidia.com/maximizing-unified-memory-performance-cuda/)  
-
-***
 
 ## 3. Memory access patterns  
 
