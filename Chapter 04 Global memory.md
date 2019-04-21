@@ -336,7 +336,7 @@ Allocating unified memory:
 ```
 cudaError_t cudaMallocManaged(void **devPtr, size_t size, unsigned int flags=0);
 ```
-In CUDA 6.0, device code cannot call *cudaMallocManaged*. All managed memory must be dynami- cally allocated from the host or statically declared in global scope.  
+In CUDA 6.0, device code cannot call *cudaMallocManaged*. All managed memory must be dynamically allocated from the host or statically declared in global scope.  
 
 An example:  
 
