@@ -29,6 +29,8 @@
     - [[unconcise] Unrolling](#unconcise-unrolling)
     - [Exposing more parallelism](#exposing-more-parallelism)
 - [4. What bandwith can a kernel achieve](#4-what-bandwith-can-a-kernel-achieve)
+  - [Case study: matrix transpose](#case-study-matrix-transpose)
+  - [Diagonal transpose](#diagonal-transpose)
 
 ## 1. CUDA memory model  
 
@@ -602,7 +604,7 @@ Experiments in the books are as follows:
 
 Basic question: Sometimes a bad access pattern is inherent to the nature of the problem at hand. How good is good enough for such a kernel?   
 
-Case study: using a matrix transpose example to learn how kernel band- width can be adjusted using various tuning techniques.  
+### Case study: matrix transpose
 
 1. Host-side  
 
@@ -649,7 +651,8 @@ __global__ void transposeRowCol(float *out, float *in, int nx, int ny) {
 ```
 
 Analysis of kernel 1:  
-![](asset/ch4_32.png) 
+![](asset/ch4_32.png)  
+
 * Memory load: 4 32-byte segments required; efficiency: 100 percent   
 * Memory store: (consider each 32-byte segment) *efficiency = 4 bytes used / 32 bytes scheduled = 12.5 percent*  
 
@@ -669,3 +672,58 @@ Analysis of kernel 2:
 * Memory load: 25 percent  
   * **The code is quite symetric, but why not 12.5 percent here?** Memory load can benefit from caching in that the next read may be serviced out of cache rather than global memory. For example, when loading array index nx, data can be loaded from the cache scheduled when loading index 0. Thus *efficiency = (4 bytes * 2) used / 32 bytes scheduled = 25 percent* (considering each segment)
 * Memory store: 100 percent  
+
+Performance: kernel 2 better than kernel 1  
+
+### Diagonal transpose  
+
+From the hardware perspective all blocks are arranged one-dimensionally. Each block has its own unique identifier ([CUDA Thread Indexing Cheatsheet](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf)). When a kernel is launched, the order in which thread blocks are assigned to SMs is determined by the block ID, but the speed and order in which thread blocks complete is not deterministic.   
+
+Although you do not have direct control over the order in which thread blocks are scheduled, you can be flexible in **how you interpret the block coordinates (i.e. how to map map thread blocks to data blocks)**. Previously we always interpret coordinates by Cartesian coordinate system. Here we'll explore another strategy: using a **diagonal block coordinate system**.  
+
+![](asset/ch4_33.png)  
+
+
+The diagonal coordinate system is used to determine 1D thread block ID. However, for data access, you still need to use the Cartesian coordinate system. Therefore, when interpreting block IDs as diagonal coordinates, you need to map from diagonal coordinates to Cartesian coordinates.  
+
+In the following code, *blockIdx.x* and *blockIdx.y* are interpreted as diagonal coordinates. *blk_x* and *blk_y* are their corresponding Cartesian coordinates.  
+
+```
+__global__ void transposeDiagonalRowCol(float *out, float *in, const int nx, const int ny) {
+    int blk_x = (blockIdx.x + blockIdx.y) % gridDim.x;
+    int blk_y = blockIdx.x;
+
+    int ix = blockDim.x * blk_x + threadIdx.x;
+    int iy = blockDim.y * blk_y + threadIdx.y;
+
+    if (ix < nx && iy < ny) {
+        out[ix * ny + iy] = in[iy * nx + ix];
+    }
+}
+
+__global__ void transposeDiagonalColRow(float *out, float *in, const int nx, const int ny) {
+    int blk_x = (blockIdx.x + blockIdx.y) % gridDim.x;
+    int blk_y = blockIdx.x;
+
+    int ix = blockDim.x * blk_x + threadIdx.x;
+    int iy = blockDim.y * blk_y + threadIdx.y;
+
+    if (ix < nx && iy < ny) {
+        out[iy * nx + ix] = in[ix * ny + iy];
+    }
+}
+```
+
+In the book, diagonal-transpose performs better than Cartesian coordinates in the case of *read-by-row-store-by-col*. Analysis:   
+![](asset/ch4_34.png)  
+
+***
+In my experiments (GTX 1080 Ti), whether diagonal or Cartesian coordinates is better depends on execution configuration. Below are some results:  
+
+Matrix size: 2048 x 2048  
+X-axis: block size  
+Y-axis: execution time (ms)  
+
+![](asset/ch4_35.png)  
+
+***
