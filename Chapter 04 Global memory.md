@@ -370,9 +370,13 @@ cudaFree(C);
 * When testing on a system with more than one GPU devices, you should set the *CUDA_VISIBLE_DEVICES* environment variable by *export CUDA_VISIBLE_DEVICES=0*. Since managed memory allocations are visible to all devices in a system, you will want to constrain which device is visible to your application so that managed memory is allocated on just one device.  
 
 ***
-I observed bad performance when using unified memory.  
+I observed bad performance when using unified memory on GTX 1080 Ti.  
 Refer to: [https://devtalk.nvidia.com/default/topic/1050541/cuda-programming-and-performance/bad-performance-when-using-unified-memory/](https://devtalk.nvidia.com/default/topic/1050541/cuda-programming-and-performance/bad-performance-when-using-unified-memory/)   
-Other people also have the same problem: [https://devtalk.nvidia.com/default/topic/1037672/significant-performance-problem-with-unified-memory-based-on-driver-version/](https://devtalk.nvidia.com/default/topic/1037672/significant-performance-problem-with-unified-memory-based-on-driver-version/)  
+
+Why is this and how to solve?  
+* [Why is NVIDIA Pascal GPUs slow on running CUDA Kernels when using cudaMallocManaged](https://stackoverflow.com/questions/39782746/why-is-nvidia-pascal-gpus-slow-on-running-cuda-kernels-when-using-cudamallocmana)  
+* [Unified Memory for CUDA Beginners](https://devblogs.nvidia.com/unified-memory-cuda-beginners/)
+* [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
 
 ***
 
