@@ -649,7 +649,9 @@ __global__ void transposeRowCol(float *out, float *in, int nx, int ny) {
 ```
 
 Analysis of kernel 1:  
-![](asset/ch4_32.png)  
+![](asset/ch4_32.png) 
+* Memory load: 4 32-byte segments required; efficiency: 100 percent   
+* Memory store: (consider each 32-byte segment) *efficiency = 4 bytes used / 32 bytes scheduled = 12.5 percent*  
 
 CUDA kernel 2 - read by columns (strided access); store by rows (coalesced access)  
 
@@ -662,3 +664,8 @@ __global__ void transposeColRow(float *out, float *in, int nx, int ny) {
     }
 }
 ```
+
+Analysis of kernel 2:  
+* Memory load: 25 percent  
+  * **The code is quite symetric, but why not 12.5 percent here?** Memory load can benefit from caching in that the next read may be serviced out of cache rather than global memory. For example, when loading array index nx, data can be loaded from the cache scheduled when loading index 0. Thus *efficiency = (4 bytes * 2) used / 32 bytes scheduled = 25 percent* (considering each segment)
+* Memory store: 100 percent  
