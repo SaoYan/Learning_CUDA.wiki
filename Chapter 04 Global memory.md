@@ -369,6 +369,13 @@ cudaFree(C);
 * Because the kernel launch is asynchronous with respect to the host and there is no longer a blocking call to *cudaMemcpy*, you need to explicitly synchronize on the host side before directly accessing the output of the kernel.   
 * When testing on a system with more than one GPU devices, you should set the *CUDA_VISIBLE_DEVICES* environment variable by *export CUDA_VISIBLE_DEVICES=0*. Since managed memory allocations are visible to all devices in a system, you will want to constrain which device is visible to your application so that managed memory is allocated on just one device.  
 
+***
+I observed bad performance when using unified memory.  
+Refer to: [https://devtalk.nvidia.com/default/topic/1050541/cuda-programming-and-performance/bad-performance-when-using-unified-memory/](https://devtalk.nvidia.com/default/topic/1050541/cuda-programming-and-performance/bad-performance-when-using-unified-memory/)   
+Other people also have the same problem: [https://devtalk.nvidia.com/default/topic/1037672/significant-performance-problem-with-unified-memory-based-on-driver-version/](https://devtalk.nvidia.com/default/topic/1037672/significant-performance-problem-with-unified-memory-based-on-driver-version/)  
+
+***
+
 ## 3. Memory access patterns  
 
 Similar yo CUDA execution model, memory operations are also issued per warp: each thread in a warp provides a memory address it is loading or storing; the 32 threads in a warp present a single memory access request, which is serviced by one or more device memory transactions.   
