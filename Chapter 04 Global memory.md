@@ -357,12 +357,17 @@ int threadPerBlock = 1024;
 dim3 block (threadPerBlock);
 dim3 grid((nElem + block.x - 1) / block.x);
 sumArraysOnDevice<<<grid, block>>>(A, B, C, nElem);
+cudaDeviceSynchronize(); // synchronization is necessary when using unified memory!
 
 // free memory
 cudaFree(A);
 cudaFree(B);
 cudaFree(C);
 ```
+
+**Note**  
+* Because the kernel launch is asynchronous with respect to the host and there is no longer a blocking call to *cudaMemcpy*, you need to explicitly synchronize on the host side before directly accessing the output of the kernel.   
+* When testing on a system with more than one GPU devices, you should set the *CUDA_VISIBLE_DEVICES* environment variable by *export CUDA_VISIBLE_DEVICES=0*. Since managed memory allocations are visible to all devices in a system, you will want to constrain which device is visible to your application so that managed memory is allocated on just one device.  
 
 ## 3. Memory access patterns  
 
