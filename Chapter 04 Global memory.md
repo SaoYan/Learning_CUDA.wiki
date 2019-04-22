@@ -33,6 +33,11 @@
   - [Case study: matrix transpose](#case-study-matrix-transpose)
   - [Diagonal transpose](#diagonal-transpose)
 - [APPENDIX A - More on unified memory](#appendix-a---more-on-unified-memory)
+  - [Maximizing Unified Memory Performance in CUDA](#maximizing-unified-memory-performance-in-cuda)
+    - [No pre-fetching; normal kernel](#no-pre-fetching-normal-kernel)
+    - [No pre-fetching; on warp per page](#no-pre-fetching-on-warp-per-page)
+    - [Pre-fetching](#pre-fetching)
+    - [Overlapping kernels and prefetches](#overlapping-kernels-and-prefetches)
 
 ## 1. CUDA memory model  
 
@@ -767,9 +772,12 @@ Y-axis: execution time (ms)
   * [Pratice code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable2.cu)  
 * [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
 
-<h3>Notes on *Maximizing Unified Memory Performance in CUDA*</h3>  
+### Maximizing Unified Memory Performance in CUDA  
 
-1. No pre-fetching; normal kernel  
+[Reference blog](https://devblogs.nvidia.com/maximizing-unified-memory-performance-cuda/)  
+[Code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable2.cu)  
+
+#### No pre-fetching; normal kernel  
 
 ```
 template <typename data_type>
@@ -787,8 +795,7 @@ dim3 grid((n + block.x - 1) / block.x);
 stream_thread<float> <<<grid, block>>> (in, out, n);
 ```
 
-* Execution time: 1.9078 ms  
-* Unified memory profiling result  
+Unified memory profiling result:  
 ```
 ==12912== Unified Memory profiling result:
 Device "GeForce GTX 1080 Ti (0)"
@@ -802,7 +809,7 @@ Total CPU Page faults: 36
 Note: The number 24 above is not the total number of GPU faults, but rather the number of **page fault groups**. The faults are written to a special buffer in system memory and multiple faults forming a group are processed simultaneously by the Unified Memory driver. You can get the total number of faults for each group by specifying *nvprof --print-gpu-trace ...*.   
 
 
-2. No pre-fetching; on warp per page  
+#### No pre-fetching; on warp per page  
 
 Q: Why there are so many GPU page faults?  
 A: In the kernel above, there are many difference wraps visit each memory page. The driver must filter duplicate faults and transfer each page just once. Moreover, for this simple implementation very few different pages are accessed at the same time. Therefore, during fault processing the driver doesn't have enough information about what data can be migrated to the GPU.  
@@ -837,8 +844,7 @@ dim3 grid((pages * 32 + block.x - 1) / block.x); // # warps = # pages
 stream_warp<float> <<<grid, block>>> (in, out, n);
 ```
 
-* Execution time: 1.2658 ms  
-* Unified memory profiling result  
+Unified memory profiling result:  
 ```
 ==14320== Unified Memory profiling result:
 Device "GeForce GTX 1080 Ti (0)"
@@ -849,7 +855,7 @@ Device "GeForce GTX 1080 Ti (0)"
 Total CPU Page faults: 36
 ```
 
-3. Pre-fetching  
+#### Pre-fetching  
 
 ```
 int device = -1;
@@ -861,8 +867,7 @@ dim3 grid((n + block.x - 1) / block.x);
 stream_thread<float> <<<grid, block>>> (in, out, n);
 ```
 
-* Execution time: 21.505 us  
-* Unified memory profiling result  
+Unified memory profiling result:  
 ```
 ==14492== Unified Memory profiling result:
 Device "GeForce GTX 1080 Ti (0)"
@@ -882,7 +887,6 @@ float *in, *out;
 cudaMallocManaged((float**)&in, nBytes);
 cudaMallocManaged((float**)&out, nBytes);
 cudaMemPrefetchAsync(in,  nBytes, cudaCpuDeviceId, 0);
-cudaMemPrefetchAsync(out, nBytes, cudaCpuDeviceId, 0);
 initialData(in, n);
 
 ... ...
@@ -902,4 +906,6 @@ cudaMemPrefetchAsync(out, nBytes, cudaCpuDeviceId, 0);
 verifyResult(out, in, n);
 ```
 
-4. Overlapping kernels and prefetches  
+#### Overlapping kernels and prefetches  
+
+On-demand migration is powerful in the way it enables fine-grain overlap between data transfers and kernel execution. However, this overlap is severely limited due to the **SM stalls caused by page fault handling**. Even with very sophisticated driver prefetching heuristics, **on-demand access with migration will never beat explicit bulk data copies or prefetches in terms of performance for large contiguous memory regions.** This is the price for simplicity and ease of use.  
