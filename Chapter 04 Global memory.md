@@ -32,6 +32,7 @@
 - [4. What bandwith can a kernel achieve](#4-what-bandwith-can-a-kernel-achieve)
   - [Case study: matrix transpose](#case-study-matrix-transpose)
   - [Diagonal transpose](#diagonal-transpose)
+- [APPENDIX A - More on unified memory](#appendix-a---more-on-unified-memory)
 
 ## 1. CUDA memory model  
 
@@ -379,11 +380,6 @@ Why is this and how to solve?
 * [Unified Memory for CUDA Beginners](https://devblogs.nvidia.com/unified-memory-cuda-beginners/)
 
 ***
-
-More about unified memory:  
-* [Unified Memory in CUDA 6](https://devblogs.nvidia.com/unified-memory-in-cuda-6/)  
-* [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
-* [Maximizing Unified Memory Performance in CUDA](https://devblogs.nvidia.com/maximizing-unified-memory-performance-cuda/)  
 
 ## 3. Memory access patterns  
 
@@ -761,3 +757,11 @@ Y-axis: execution time (ms)
 ![](asset/ch4_35.png)  
 
 ***
+
+## APPENDIX A - More on unified memory  
+
+* [Unified Memory in CUDA 6](https://devblogs.nvidia.com/unified-memory-in-cuda-6/)  
+  * [Pratice code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable1.cu) 
+* [Maximizing Unified Memory Performance in CUDA](https://devblogs.nvidia.com/maximizing-unified-memory-performance-cuda/)  
+  * [Pratice code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable2.cu)  
+* [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
