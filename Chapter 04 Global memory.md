@@ -909,3 +909,5 @@ verifyResult(out, in, n);
 #### Overlapping kernels and prefetches  
 
 On-demand migration is powerful in the way it enables fine-grain overlap between data transfers and kernel execution. However, this overlap is severely limited due to the **SM stalls caused by page fault handling**. Even with very sophisticated driver prefetching heuristics, **on-demand access with migration will never beat explicit bulk data copies or prefetches in terms of performance for large contiguous memory regions.** This is the price for simplicity and ease of use.  
+
+(to be continued...)
