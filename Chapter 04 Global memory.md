@@ -762,6 +762,144 @@ Y-axis: execution time (ms)
 
 * [Unified Memory in CUDA 6](https://devblogs.nvidia.com/unified-memory-in-cuda-6/)  
   * [Pratice code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable1.cu) 
+
 * [Maximizing Unified Memory Performance in CUDA](https://devblogs.nvidia.com/maximizing-unified-memory-performance-cuda/)  
   * [Pratice code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable2.cu)  
 * [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
+
+<h3>**Notes on** *Maximizing Unified Memory Performance in CUDA*</h3>  
+
+1. No pre-fetching; normal kernel  
+
+```
+template <typename data_type>
+__global__ void stream_thread(data_type *input, data_type *output, const int n) { 
+    int tid = threadIdx.x + blockIdx.x * blockDim.x; 
+    if (tid < n) {
+        output[tid] = input[tid];
+    }
+}
+
+... ...  
+
+dim3 block(256);
+dim3 grid((n + block.x - 1) / block.x);
+stream_thread<float> <<<grid, block>>> (in, out, n);
+```
+
+* Execution time: 1.9078 ms  
+* Unified memory profiling result  
+```
+==12912== Unified Memory profiling result:
+Device "GeForce GTX 1080 Ti (0)"
+   Count  Avg Size  Min Size  Max Size  Total Size  Total Time  Name
+      41  99.902KB  4.0000KB  0.9805MB  4.000000MB  678.1120us  Host To Device
+      48  170.67KB  4.0000KB  0.9961MB  8.000000MB  1.294208ms  Device To Host
+      24         -         -         -           -  2.319712ms  Gpu page fault groups
+Total CPU Page faults: 36
+```
+
+Note: The number 24 above is not the total number of GPU faults, but rather the number of **page fault groups**. The faults are written to a special buffer in system memory and multiple faults forming a group are processed simultaneously by the Unified Memory driver. You can get the total number of faults for each group by specifying *nvprof --print-gpu-trace ...*.   
+
+
+2. No pre-fetching; on warp per page  
+
+Q: Why there are so many GPU page faults?  
+A: In the kernel above, there are many difference wraps visit each memory page. The driver must filter duplicate faults and transfer each page just once. Moreover, for this simple implementation very few different pages are accessed at the same time. Therefore, during fault processing the driver doesn't have enough information about what data can be migrated to the GPU.  
+
+We can modify the kernel to **let one warp process one page**. This decreases GPU page faults to a large degree.  
+
+```
+#define PAGE_STRIDE 65536 // page size: 64K -> 65536 bytes
+
+template <typename data_type>
+__global__ void stream_warp(data_type *input, data_type *output, const int n) { 
+    int laneId = threadIdx.x & 31; 
+    int tid = threadIdx.x + blockIdx.x * blockDim.x; 
+    int warpId = tid >> 5;
+    size_t size = n * sizeof(data_type);
+    int pages = (size + PAGE_STRIDE - 1) / PAGE_STRIDE; // how many pages
+    if (warpId < pages) {
+        #pragma unroll // tell compiler to specifically unroll a loop
+        for(int rep = 0; rep < PAGE_STRIDE / sizeof(data_type) / 32; rep++) {
+            int ind = warpId * PAGE_STRIDE / sizeof(data_type) + rep * 32 + laneId;
+            if (ind < n)
+                output[ind] = input[ind];
+        }
+    }
+}
+
+... ...  
+
+int pages = (nBytes + PAGE_STRIDE - 1) / PAGE_STRIDE; // # warps = # pages
+dim3 block(256);
+dim3 grid((pages * 32 + block.x - 1) / block.x); // # warps = # pages
+stream_warp<float> <<<grid, block>>> (in, out, n);
+```
+
+* Execution time: 1.2658 ms  
+* Unified memory profiling result  
+```
+==14320== Unified Memory profiling result:
+Device "GeForce GTX 1080 Ti (0)"
+   Count  Avg Size  Min Size  Max Size  Total Size  Total Time  Name
+     128  32.000KB  4.0000KB  60.000KB  4.000000MB  721.6640us  Host To Device
+      48  170.67KB  4.0000KB  0.9961MB  8.000000MB  1.294112ms  Device To Host
+       3         -         -         -           -  1.106208ms  Gpu page fault groups
+Total CPU Page faults: 36
+```
+
+3. Pre-fetching  
+
+```
+int device = -1;
+cudaGetDevice(&device);
+cudaMemPrefetchAsync(in,  nBytes, device, NULL);
+cudaMemPrefetchAsync(out, nBytes, device, NULL);
+dim3 block(256);
+dim3 grid((n + block.x - 1) / block.x);
+stream_thread<float> <<<grid, block>>> (in, out, n);
+```
+
+* Execution time: 21.505 us  
+* Unified memory profiling result  
+```
+==14492== Unified Memory profiling result:
+Device "GeForce GTX 1080 Ti (0)"
+   Count  Avg Size  Min Size  Max Size  Total Size  Total Time  Name
+       2  2.0000MB  2.0000MB  2.0000MB  4.000000MB  652.4480us  Host To Device
+      48  170.67KB  4.0000KB  0.9961MB  8.000000MB  1.293984ms  Device To Host
+Total CPU Page faults: 36
+```
+
+The *Min Size* from host to device increase from 4KB to 2MB, due to Pre-fetching.  
+
+Note that there are still CPU page faults. If we also prefetch data everytime before accessing data on host side, there will be no CPU page fault either.  
+
+```
+// allocate unified memory
+float *in, *out;
+cudaMallocManaged((float**)&in, nBytes);
+cudaMallocManaged((float**)&out, nBytes);
+cudaMemPrefetchAsync(in,  nBytes, cudaCpuDeviceId, 0);
+cudaMemPrefetchAsync(out, nBytes, cudaCpuDeviceId, 0);
+initialData(in, n);
+
+... ...
+
+int device = -1;
+cudaGetDevice(&device);
+cudaMemPrefetchAsync(in,  nBytes, device, 0);
+cudaMemPrefetchAsync(out, nBytes, device, 0);
+
+dim3 block(256);
+dim3 grid((n + block.x - 1) / block.x);
+stream_thread<float> <<<grid, block>>> (in, out, n);
+cudaDeviceSynchronize();
+
+cudaMemPrefetchAsync(in,  nBytes, cudaCpuDeviceId, 0);
+cudaMemPrefetchAsync(out, nBytes, cudaCpuDeviceId, 0);
+verifyResult(out, in, n);
+```
+
+4. Overlapping kernels and prefetches  

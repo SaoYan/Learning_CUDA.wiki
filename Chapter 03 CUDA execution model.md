@@ -2,9 +2,9 @@
 - [2. Profile-driven optimization](#2-profile-driven-optimization)
   - [2.1 Overview](#21-overview)
   - [2.2 Profile tools](#22-profile-tools)
-- [3. Understanding wrap execution](#3-understanding-wrap-execution)
+- [3. Understanding warp execution](#3-understanding-warp-execution)
   - [3.1 Overview](#31-overview)
-  - [3.2 Wrap divergence](#32-wrap-divergence)
+  - [3.2 warp divergence](#32-warp-divergence)
   - [3.3 Resource partitioning](#33-resource-partitioning)
   - [3.4 Latency hiding](#34-latency-hiding)
   - [3.5 Synchronization and scalability](#35-synchronization-and-scalability)
@@ -28,7 +28,7 @@
   - [Ex 5 & 6](#ex-5--6)
 
 How to maximize the performance?  
-* Avoid wrap divergence (refer to *3.2 Wrap divergence*, *4. Avoiding branch divergence*)  
+* Avoid warp divergence (refer to *3.2 warp divergence*, *4. Avoiding branch divergence*)  
   * **Note** The size of the innermost dimension of a thread block (ie. blockDim.x) plays a key role in performance. For example, block(256,1) will outperform block(1,256), because the in the former configuration the innermost dimension is a multiple of 32.  
 * Striking a balance between latency hiding and resource utilization
   * Maximize the number of active wraps to hide latency (refer to *3.4 Latency hiding*)   
@@ -116,7 +116,7 @@ To identify the performance bottleneck of a kernel, it is important to **choose 
 
 Visual Profiler and nvprof will be deprecated in a future CUDA release. It is recommended to use next-generation tools [NVIDIA Nsight Compute](https://developer.nvidia.com/nsight-compute) for GPU profiling and [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems) for GPU and CPU sampling and tracing.  
 
-## 3. Understanding wrap execution  
+## 3. Understanding warp execution  
 
 ### 3.1 Overview
 
@@ -125,11 +125,11 @@ Warps are the basic unit of execution in an SM. When you launch a grid of thread
 
 Thread blocks can be configured to be one-, two-, or three-dimensional. However, **from the hardware perspective, all threads are arranged one-dimensionally**. Each thread has a unique ID in a block. ([computing global thread index](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf))  
 
-A wrap is never splited between different thread blocks. If thread block size is not an even multiple of warp size, some threads in the last warp are left inactive, but **they still consume SM resources**, such as registers.   
+A warp is never splited between different thread blocks. If thread block size is not an even multiple of warp size, some threads in the last warp are left inactive, but **they still consume SM resources**, such as registers.   
 For example: a two-dimensional thread block with 40 threads in the x dimension and 2 threads in the y dimension  
 ![](asset/ch3_7.png)  
 
-### 3.2 Wrap divergence  
+### 3.2 warp divergence  
 
 1. Introduction  
 Consider the following statement within a kernel:   
@@ -178,7 +178,7 @@ __global__ void myKernel(float *c) {
 }
 ```
 
-3. Overserve wrap divergence using profile  
+3. Overserve warp divergence using profile  
 
 We can observe warp divergence by using the *nvprof* profiler to collect metrics from the GPU   
 **Branch Efficiency**: the ratio of NON-divergent branches to total branches   
@@ -231,7 +231,7 @@ Example: given the following device properties:
 Take Fermi for example:  
 * Required parallelism: 20 (latency) * 32 (throughput) = 640 (operations)   
 * One warp executing one instruction corresponds to 32 operations  
-* The required number of warps per SM to maintain full compute resource utilization: 640 (operations) / 32 (operations/wrap) = 20 (wraps)  
+* The required number of warps per SM to maintain full compute resource utilization: 640 (operations) / 32 (operations/warp) = 20 (wraps)  
 
 How to increase parallelism (hide latency):  
 * Instruction-level parallelism (ILP): more independent instructions within a thread  
@@ -582,11 +582,11 @@ __global__ void reduceUnrolling8(int *g_idata, int * g_odata, const int n) {
 
 ### 5.3 Parellel reduction with unrolled wraps  
 
-Now let's consider the following situation: in the last few iterations, the number of active threads < 32 (that is, only a single wrap will be scheduled).  
+Now let's consider the following situation: in the last few iterations, the number of active threads < 32 (that is, only a single warp will be scheduled).  
 1. There will be divergence in this case.  
 2. Because warp execution is SIMT, there is **implicit intra-warp synchronization** after each instruction.  
 
-Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active wrap. (The *stall_sync* metric in nvprof can be used to verify that fewer warps are stalling due to *\_\_syncthreads* synchronization.)  
+Using warp unrolling can avoid executing loop control and thread synchronization logic when there is only one active warp. (The *stall_sync* metric in nvprof can be used to verify that fewer warps are stalling due to *\_\_syncthreads* synchronization.)  
 
 ```
 __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
@@ -619,11 +619,11 @@ __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
         __syncthreads(); 
     }
 
-    // unrolling wrap
+    // unrolling warp
     if (tid < 32) {
         volatile int *vmem = idata;
         vmem[tid] += vmem[tid + 32]; 
-        // intra-warp synchronization: all threads in the wrap will finish this instruction before going to the next
+        // intra-warp synchronization: all threads in the warp will finish this instruction before going to the next
 
         vmem[tid] += vmem[tid + 16];
         vmem[tid] += vmem[tid +  8];
