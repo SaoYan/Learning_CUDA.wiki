@@ -400,6 +400,12 @@ There are two goals to strive for when optimizing device memory bandwidth utiliz
 * Aligned and coalesced memory accesses that **reduce wasted bandwidth** (3.1-3.4)  
 * Sufficient concurrent memory operations to **hide memory latency** (3.5)  
 
+***
+Context:  
+On Pascal the data access unit is 32B **regardless of whether global loads are cached in L1**. So it is no longer necessary to turn off L1 caching in order to reduce wasted global memory transactions associated with uncoalesced accesses.
+
+***
+
 ### 3.1 Aligned and coalesced access  
 
 ![](asset/ch4_11.png)  
@@ -431,12 +437,6 @@ aligned and coalesced memory access: only a single 128-byte memory transaction i
 
 misaligned and uncoalesced memory access: there may be as many as three 128-byte memory transactions to read the data from device memory  
 ![](asset/ch4_13.png)  
-
-***
-Context:  
-On Pascal the data access unit is 32B regardless of whether global loads are cached in L1. So it is no longer necessary to turn off L1 caching in order to reduce wasted global memory transactions associated with uncoalesced accesses.
-
-***
 
 ### 3.2 Global memory reads  
 
