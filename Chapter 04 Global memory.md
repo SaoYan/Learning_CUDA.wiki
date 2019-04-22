@@ -25,7 +25,7 @@
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
     - [Case study](#case-study)
-    - [\_\_align\_\_ compiler directive](#align-compiler-directive)
+    - [Aligning structure memory](#aligning-structure-memory)
   - [3.5 Hiding memory latency](#35-hiding-memory-latency)
     - [[unconcise] Unrolling](#unconcise-unrolling)
     - [Exposing more parallelism](#exposing-more-parallelism)
@@ -594,7 +594,7 @@ __global__ void incrementInnerArray(innerArray *input, innerArray * output, cons
 
 Both *gld_efficiency* and *gst_efficiency* are 100 percent.  
 
-#### \_\_align\_\_ compiler directive  
+#### Aligning structure memory  
 
 ```
 typedef struct __align__(8) innerStruct {
