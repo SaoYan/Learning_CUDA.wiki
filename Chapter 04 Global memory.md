@@ -25,7 +25,7 @@
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
     - [Case study](#case-study)
-    - [__align__ compiler directive](#align-compiler-directive)
+    - [\_\_align\_\_ compiler directive](#align-compiler-directive)
   - [3.5 Hiding memory latency](#35-hiding-memory-latency)
     - [[unconcise] Unrolling](#unconcise-unrolling)
     - [Exposing more parallelism](#exposing-more-parallelism)
@@ -594,7 +594,7 @@ __global__ void incrementInnerArray(innerArray *input, innerArray * output, cons
 
 Both *gld_efficiency* and *gst_efficiency* are 100 percent.  
 
-#### __align__ compiler directive  
+#### \_\_align\_\_ compiler directive  
 
 ```
 typedef struct __align__(8) innerStruct {
@@ -603,7 +603,7 @@ typedef struct __align__(8) innerStruct {
 } innerStruct;
 ```
 
-The __align__ compiler directive in CUDA ensures that all instances of a type start at the specified byte alignment. Doing so allows nvcc to perform more advanced optimizations in how global memory accesses are performed. When aligned, both *gld_efficiency* and *gst_efficiency* for AoS demo are 100 percent.  
+The \_\_align\_\_ compiler directive in CUDA ensures that all instances of a type start at the specified byte alignment. Doing so allows nvcc to perform more advanced optimizations in how global memory accesses are performed. When aligned, both *gld_efficiency* and *gst_efficiency* for AoS demo are 100 percent.  
 
 ![](asset/ch4_36.png)  
 
