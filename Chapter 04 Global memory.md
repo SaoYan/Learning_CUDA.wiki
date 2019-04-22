@@ -25,6 +25,7 @@
   - [3.3 Global memory writes](#33-global-memory-writes)
   - [3.4 Array of structures versus structure of arrays](#34-array-of-structures-versus-structure-of-arrays)
     - [Case study](#case-study)
+    - [__align__ compiler directive](#align-compiler-directive)
   - [3.5 Hiding memory latency](#35-hiding-memory-latency)
     - [[unconcise] Unrolling](#unconcise-unrolling)
     - [Exposing more parallelism](#exposing-more-parallelism)
@@ -534,10 +535,10 @@ Consider the following example that stores a set of paired float data elements.
 * Array of structures (AoS)  
 
 ```
-struct innerStruct { 
+typedef struct innerStruct {
     float x;
-    float y; 
-};
+    float y;
+} innerStruct;
 
 struct innerStruct myAoS[N];
 ```
@@ -545,10 +546,10 @@ struct innerStruct myAoS[N];
 * Structure of arrays (SoA)  
 
 ```
-struct innerArray { 
-    float x[N];
-    float y[N]; 
-};
+typedef struct innerArray {
+    float x[LEN];
+    float y[LEN];
+} innerArray;
 
 struct innerArray mySoA;
 ```
@@ -592,6 +593,19 @@ __global__ void incrementInnerArray(innerArray *input, innerArray * output, cons
 ```
 
 Both *gld_efficiency* and *gst_efficiency* are 100 percent.  
+
+#### __align__ compiler directive  
+
+```
+typedef struct __align__(8) innerStruct {
+    float x;
+    float y;
+} innerStruct;
+```
+
+The __align__ compiler directive in CUDA ensures that all instances of a type start at the specified byte alignment. Doing so allows nvcc to perform more advanced optimizations in how global memory accesses are performed. When aligned, both *gld_efficiency* and *gst_efficiency* for AoS demo are 100 percent.  
+
+![](asset/ch4_36.png)  
 
 ### 3.5 Hiding memory latency  
 
