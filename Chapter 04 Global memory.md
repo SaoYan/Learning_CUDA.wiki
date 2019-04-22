@@ -767,7 +767,7 @@ Y-axis: execution time (ms)
   * [Pratice code](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch4/staticGlobalVariable2.cu)  
 * [Beyond GPU Memory Limits with Unified Memory on Pascal](https://devblogs.nvidia.com/beyond-gpu-memory-limits-unified-memory-pascal/)  
 
-<h3>**Notes on** *Maximizing Unified Memory Performance in CUDA*</h3>  
+<h3>Notes on *Maximizing Unified Memory Performance in CUDA*</h3>  
 
 1. No pre-fetching; normal kernel  
 
