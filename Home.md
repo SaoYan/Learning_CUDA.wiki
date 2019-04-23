@@ -10,6 +10,7 @@ Contents of the notes:
 * [Chapter 2 - CUDA programming model](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-02-CUDA-programming-model)  
 * [Chapter 3 - CUDA execution model](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model)  
 * [Chapter 4 - Global memory](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-04-Global-memory) 
+* [Chapter 5 - Share memory and constant memory](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-05-Shared-memory-and-constant-memory)  
 
 Brief overview of keypoints:  
 
@@ -22,7 +23,8 @@ Brief overview of keypoints:
 * 2017 - Volta
 * 2018 - Turing
 
-1. Maximizing Performance  
+2. Maximizing Performance  
+[CUDA programming guide - Performance Guidelines](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#performance-guidelines)  
 * From the view of instruction execution: the key is to hide latency by exposing more parallelism
   * [Chapter 2 - CUDA programming model](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-02-CUDA-programming-model)    
 * From the view of memory access: maximize bandwidth utilization  
