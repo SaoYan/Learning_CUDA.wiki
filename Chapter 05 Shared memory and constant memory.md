@@ -1,7 +1,12 @@
 - [1. Introduction to shared memory](#1-introduction-to-shared-memory)
   - [1.1 Shared memory allocation](#11-shared-memory-allocation)
-  - [1.2 Shared memory banks](#12-shared-memory-banks)
-  - [1.3 Shared memory access mode](#13-shared-memory-access-mode)
+  - [1.2 Shared memory banks and access mode](#12-shared-memory-banks-and-access-mode)
+    - [Banks](#banks)
+    - [Bankc conflict](#bankc-conflict)
+    - [Memory padding](#memory-padding)
+    - [Access mode configuration](#access-mode-configuration)
+  - [1.3 Configuring the amount of shared memory](#13-configuring-the-amount-of-shared-memory)
+  - [1.4 Synchronization](#14-synchronization)
 
 https://devblogs.nvidia.com/efficient-matrix-transpose-cuda-cc/
 
@@ -40,22 +45,110 @@ kernel_name<<<grid, block, n * sizeof(float)>>>(...)
 
 **Note: you can only declare 1D arrays dynamically.**  
 
-### 1.2 Shared memory banks  
+### 1.2 Shared memory banks and access mode  
+
+#### Banks  
 
 * What are banks? To achieve high memory bandwidth, shared memory is divided into 32 equally-sized memory modules, called **banks**, which can be accessed simultaneously. There are 32 banks because there are 32 threads in a warp.  
 
 * How does this influence the performance? Depending on the compute capability of a GPU, the addresses of shared memory are mapped to different banks in different patterns (more on this later). **If a shared memory load or store operation issued by a warp does not access more than one memory location per bank, the operation can be serviced by one memory transaction.** Otherwise, the operation is serviced by multiple memory transactions, thereby decreasing memory bandwidth utilization.  
 
-* Bankc conflict: When multiple addresses in a shared memory request fall into the same memory bank, a bank conflict occurs, causing the request to be replayed. Three typical situations occur when a request to shared memory is issued by a warp:  
-  * Parallel access: multiple addresses accessed across multiple banks; optimally, a conflict-free shared memory access is performed when every address is in a separate bank.   
-  * Serial access: (the worst pattern) multiple addresses accessed within the same bank   
-  * Broadcast access: a single address read in a single bank; one memory transaction is executed, and the accessed word is broadcast to all requesting threads; the bandwidth utilization is poor because only a small number of bytes are read.  
+#### Bankc conflict  
 
-**Note**: A bank conflict does not occur when two threads from the same warp **access the same address**. For read access: the word is broadcast to the requesting threads. For write access: the word is written by only one of the threads (which thread performs the write is undefined).  
+When multiple addresses in a shared memory request fall into the same memory bank, a bank conflict occurs, causing the request to be replayed.  
 
-### 1.3 Shared memory access mode  
+Three typical situations occur when a request to shared memory is issued by a warp:  
+* Parallel access: multiple addresses accessed across multiple banks; optimally, a conflict-free shared memory access is performed when every address is in a separate bank.   
+* Serial access: (the worst pattern) multiple addresses accessed within the same bank   
+* Broadcast access: a single address read in a single bank; one memory transaction is executed, and the accessed word is broadcast to all requesting threads; the bandwidth utilization is poor because only a small number of bytes are read.  
 
-**Shared memory bank width** defines which shared memory addresses are in which shared memory banks. Memory bank width varies for devices, and two typical casees are 4-byte and 8-byte band width. Successive 32-bit words map to successive banks. The calculation of bank index follows: *bank index = (byte address / bank width) % 32*  
-
-For example, for 4-byte band width:  
+**Shared memory bank width** defines which shared memory addresses are in which shared memory banks. Memory bank width varies for devices, and two typical casees are 4-byte and 8-byte bank width. Successive 32-bit words map to successive banks. The calculation of bank index follows: *bank index = (byte address / bank width) % 32*. For example, for 4-byte bank width:  
 ![](asset/ch4_37.png)  
+
+**Note**: 
+* A bank conflict does not occur when two threads from the same warp **access the same address**. For read access: the word is broadcast to the requesting threads. For write access: the word is written by only one of the threads (which thread performs the write is undefined).  
+* Similarly, for 8-byte (64-bit) bank width, if two threads access any **sub-word within the same 64-bit word**, there will be no bank conflict.  
+
+Example of conflict-free access (8-byte bank width; each grid in the figure is a 4-byte word):  
+two threads access words in the same bank and within **the same 8-byte word**  
+![](asset/ch4_38.png)  
+
+Example of bank conflict  
+three threads access the same bank and the addresses fall in three different 8-byte words  
+![](asset/ch4_39.png)  
+
+#### Memory padding  
+
+Memory padding is one way to avoid bank conflicts.  
+
+Suppose you have only five shared memory banks. If all threads access different locations in bank 0, a five-way bank conflict occurs. One way to resolve this type of bank conflict is to add a word of padding after every N elements (N = # banks). The words that used to all belong to bank 0 are now spread across different banks because of the padding.  
+
+![](asset/ch4_40.png)  
+
+**Note**  
+* The padded elements are never used, causing a waste of memory.  
+* You need to recalculate array indices to make sure you access the correct data elements.  
+* When the memory bank width varies, the memory padding pattern may need to change accordingly.  
+
+#### Access mode configuration  
+
+Some devices support both 4-byte and 8-byte bank width (e.g. Kepler, the default is 4-byte mode).  
+
+The access mode can be queried using the following CUDA runtime API function:  
+
+```
+cudaError_t cudaDeviceGetSharedMemConfig(cudaSharedMemConfig *pConfig);
+```
+
+*pConfig* can be either **cudaSharedMemBankSizeFourByte** or **cudaSharedMemBankSizeEightByte**.  
+
+The access mode can be configured using:  
+
+```
+cudaError_t cudaDeviceSetSharedMemConfig(cudaSharedMemConfig config);
+```
+
+*pConfig* can be any of the following three: **cudaSharedMemBankSizeDefault**, **cudaSharedMemBankSizeFourByte**, or **cudaSharedMemBankSizeEightByte**.  
+
+**Note**  
+* Changing the shared memory configuration between kernel launches might require an implicit device synchronization point.  
+* Changing the shared memory bank size will not increase shared memory usage or affect occupancy of kernels, but it might have a major effect on performance.  
+
+### 1.3 Configuring the amount of shared memory  
+
+For Kepler, shared memory and the L1 cache shared the same on-chip 64 KB storage. CUDA provides two methods for configuring the size of L1 cache and shared memory: **per-device configuration** and **per-kernel configuration**  
+
+Note: For Kepler devices, L1 cache is used for register spills, so you should prefer more L1 cache when a kernel uses more registers.  
+
+* per-device configuration  
+
+```
+cudaError_t cudaDeviceSetCacheConfig(cudaFuncCache cacheConfig);
+```
+
+*cacheConfig* can be one of:  
+
+```
+cudaFuncCachePreferNone   // no preference(default)  
+cudaFuncCachePreferShared // prefer 48KB shared memory and 16 KB L1 cache  
+cudaFuncCachePreferL1     // prefer 48KB L1 cache and 16 KB shared memory
+cudaFuncCachePreferEqual  // prefer 32KB L1 cache and 32 KB shared memory
+```
+
+The CUDA runtime makes a best effort to use the requested device on-chip memory configuration, but it is free to choose a different configuration if required to execute a kernel function. A per-kernel configuration can also override the device-wide setting (see below).  
+
+* per-kernel configuration  
+
+```
+cudaError_t cudaFuncSetCacheConfig(const void* func, cudaFuncCacheca cheConfig);
+```
+
+Launching a kernel with a different preference than the most recent preference setting might result in implicit device synchronization.   
+
+***
+Maxwell and Pascal, provide **dedicated space to the shared memory** of each SM, since the functionality of the L1 and texture caches have been merged. This increases the shared memory space available per SM as compared to Kepler: GP100 offers 64 KB shared memory per SM, and GP104 provides 96 KB per SM.  
+
+***
+
+### 1.4 Synchronization  
+
