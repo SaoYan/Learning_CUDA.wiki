@@ -8,8 +8,6 @@
   - [1.3 Configuring the amount of shared memory](#13-configuring-the-amount-of-shared-memory)
   - [1.4 Synchronization](#14-synchronization)
 
-https://devblogs.nvidia.com/efficient-matrix-transpose-cuda-cc/
-
 ## 1. Introduction to shared memory
 
 * A fixed amount of shared memory is allocated to each thread block when it starts executing. This shared memory address space is shared by all threads in a thread block. Its contents have the same lifetime as the thread block in which it was created.   
