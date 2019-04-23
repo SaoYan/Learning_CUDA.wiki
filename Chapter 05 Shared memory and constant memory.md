@@ -7,6 +7,8 @@
     - [Access mode configuration](#access-mode-configuration)
   - [1.3 Configuring the amount of shared memory](#13-configuring-the-amount-of-shared-memory)
   - [1.4 Synchronization](#14-synchronization)
+    - [Explicit barrier](#explicit-barrier)
+    - [Memory fence](#memory-fence)
 
 ## 1. Introduction to shared memory
 
@@ -149,4 +151,36 @@ Maxwell and Pascal, provide **dedicated space to the shared memory** of each SM,
 ***
 
 ### 1.4 Synchronization  
+
+Shared memory can be simultaneously accessed by multiple threads within a thread block. Intra-block synchronization is necessary to avoid conflict.  
+
+In general, there are two basic approaches to synchronization: **barriers**, **memory fences**. At a barrier, all calling threads wait for all other calling threads to reach the barrier point. At a memory fence, all calling threads stall until all modifications to memory are visible to all other calling threads.  
+
+First of all, we need to know CUDA's **weakly-ordered memory model**:  
+* The order in which a GPU thread writes data to (or read data from) different memories is not necessarily the same order of those accesses in the source code.   
+* The order in which a thread’s writes become visible to other threads may not match the actual order in which those writes were performed.  
+
+#### Explicit barrier  
+
+You can specify a barrier point in a kernel by calling the function *\_\_syncthreads()*  
+
+The function of *\_\_syncthreads*:  
+* acting as a barrier point: threads in a block must wait until all threads have reached that point  
+* ensuring that all global and shared memory accesses made by these threads prior to the barrier point are visible to all threads in the same block  
+
+**Note**: be careful of using *\_\_syncthreads* in conditional code  
+It is only valid to call *\_\_syncthreads* if **a conditional is guaranteed to evaluate identically across the entire thread block**. Otherwise execution is likely to hang or produce unintended side effects. For example, the following code segment may cause threads in a block to wait indefinitely for each other because all threads in a block never hit the same barrier point.  
+
+```
+if (threadID % 2 == 0) { 
+    __syncthreads();
+} 
+else { 
+    __syncthreads();
+}
+```
+
+**There is no inter-block synchronization**. If a CUDA kernel requires global synchronization across blocks, you can split the kernel apart at the synchronization point and performing multiple kernel launches. Because each successive kernel launch must wait for the preceding kernel launch to complete (more precisely, CUDA operations issued to the **same stream** always serialize.), this produces an implicit global barrier.  
+
+#### Memory fence  
 
