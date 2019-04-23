@@ -58,4 +58,4 @@ kernel_name<<<grid, block, n * sizeof(float)>>>(...)
 **Shared memory bank width** defines which shared memory addresses are in which shared memory banks. Memory bank width varies for devices, and two typical casees are 4-byte and 8-byte band width. Successive 32-bit words map to successive banks. The calculation of bank index follows: *bank index = (byte address / bank width) % 32*  
 
 For example, for 4-byte band width:  
-![](ch4_37.png)  
+![](asset/ch4_37.png)  
