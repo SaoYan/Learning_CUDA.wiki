@@ -623,8 +623,6 @@ __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
     if (tid < 32) {
         volatile int *vmem = idata;
         vmem[tid] += vmem[tid + 32]; 
-        // intra-warp synchronization: all threads in the warp will finish this instruction before going to the next
-
         vmem[tid] += vmem[tid + 16];
         vmem[tid] += vmem[tid +  8];
         vmem[tid] += vmem[tid +  4];
@@ -635,6 +633,7 @@ __global__ void reduceUnrollWraps8(int *g_idata, int * g_odata, const int n) {
     if (tid == 0) g_odata[blockIdx.x] = idata[0];
 }
 ```
+
 Note that the variable vmem is declared with the volatile qualifier, which tells the compiler that
 it must store *vmem[tid]* back to global memory **with every assignment**. If the volatile qualifier
 is omitted, this code will not work correctly because the compiler or cache may optimize out some reads or writes to global or shared memory.   
@@ -643,40 +642,40 @@ Why not unroll wraps like this:
 
 ```
 if (tid < 32) {
-        int a1 = idata[tid];
-        int a2 = idata[tid + 32];
-        idata[tid] = a1 + a2;
-    }
+    int a1 = idata[tid];
+    int a2 = idata[tid + 32];
+    idata[tid] = a1 + a2;
+}
 
-    if (tid < 16) {
-        int a1 = idata[tid];
-        int a2 = idata[tid + 16];
-        idata[tid] = a1 + a2;
-    }
+if (tid < 16) {
+    int a1 = idata[tid];
+    int a2 = idata[tid + 16];
+    idata[tid] = a1 + a2;
+}
 
-    if (tid < 8) {
-        int a1 = idata[tid];
-        int a2 = idata[tid + 8];
-        idata[tid] = a1 + a2;
-    }
+if (tid < 8) {
+    int a1 = idata[tid];
+    int a2 = idata[tid + 8];
+    idata[tid] = a1 + a2;
+}
 
-    if (tid < 4) {
-        int a1 = idata[tid];
-        int a2 = idata[tid + 4];
-        idata[tid] = a1 + a2;
-    }
+if (tid < 4) {
+    int a1 = idata[tid];
+    int a2 = idata[tid + 4];
+    idata[tid] = a1 + a2;
+}
 
-    if (tid < 2) {
-        int a1 = idata[tid];
-        int a2 = idata[tid + 2];
-        idata[tid] = a1 + a2;
-    }
+if (tid < 2) {
+    int a1 = idata[tid];
+    int a2 = idata[tid + 2];
+    idata[tid] = a1 + a2;
+}
 
-    if (tid < 1) {
-        int a1 = idata[tid];
-        int a2 = idata[tid + 1];
-        idata[tid] = a1 + a2;
-    }
+if (tid < 1) {
+    int a1 = idata[tid];
+    int a2 = idata[tid + 1];
+    idata[tid] = a1 + a2;
+}
 ```
 
 because there are at least 32 threads scheduled, even if the used threads are less than 32, so such unroll will not save more time.  

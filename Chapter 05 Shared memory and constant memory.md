@@ -157,14 +157,14 @@ Shared memory can be simultaneously accessed by multiple threads within a thread
 In general, there are two basic approaches to synchronization: **barriers**, **memory fences**. At a barrier, all calling threads wait for all other calling threads to reach the barrier point. At a memory fence, all calling threads stall until all modifications to memory are visible to all other calling threads.  
 
 First of all, we need to know CUDA's **weakly-ordered memory model**:  
-* The order in which a GPU thread writes data to (or read data from) different memories is not necessarily the same order of those accesses in the source code.   
+* The order in which a GPU thread writes data to (or read data from) different memories (shared memory, global memory, page-locked host memory, or the memory of a peer device) is not necessarily the same order of those accesses in the source code.   
 * The order in which a thread’s writes become visible to other threads may not match the actual order in which those writes were performed.  
 
 #### Explicit barrier  
 
 You can specify a barrier point in a kernel by calling the function *\_\_syncthreads()*  
 
-The function of *\_\_syncthreads*:  
+What does *\_\_syncthreads* do?  
 * acting as a barrier point: threads in a block must wait until all threads have reached that point  
 * ensuring that all global and shared memory accesses made by these threads prior to the barrier point are visible to all threads in the same block  
 
