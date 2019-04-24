@@ -370,14 +370,14 @@ Implementing neighbored pair approach:
 ```
 __global__ void reduceNeighbored(int *g_idata, int * g_odata, const int n) {
     const int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx > n) return;
+    if (idx >= n) return;
     const int tid = threadIdx.x;
 
     // convert global data pointer to the local pointer of this block
     int *idata = g_idata + blockIdx.x * blockDim.x;
 
     // in-place reduction in global memory
-    for (int stride = 1; stride < blockDim.x; block *= 2) {
+    for (int stride = 1; stride < blockDim.x; stride *= 2) {
         if (tid % (stride * 2) == 0) {
             idata[tid] += idata[tid + stride];
         }
@@ -400,7 +400,7 @@ Modification: (right figure) forcing the usage of **neighborhood threads**; the 
 ```
 __global__ void reduceNeighboredLessDiv(int *g_idata, int * g_odata, const int n) {
     const int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx > n) return;
+    if (idx >= n) return;
     const int tid = threadIdx.x;
 
     // convert global data pointer to the local pointer of this block
@@ -433,7 +433,7 @@ How to deal with this? See [*5.3 Parellel reduction with unrolled wraps*](https:
 ```
 __global__ void reduceInterleaved(int *g_idata, int * g_odata, const int n) {
     const int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx > n) return;
+    if (idx >= n) return;
     const int tid = threadIdx.x;
 
     // convert global data pointer to the local pointer of this block

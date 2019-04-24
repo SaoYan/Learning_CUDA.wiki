@@ -13,7 +13,9 @@
   - [1.5 Case study](#15-case-study)
     - [Square shared memory](#square-shared-memory)
     - [Rectangular shared memory](#rectangular-shared-memory)
-- [Using shared memory to reduce global memory access](#using-shared-memory-to-reduce-global-memory-access)
+- [2. Using shared memory to reduce global memory access](#2-using-shared-memory-to-reduce-global-memory-access)
+  - [2.1 Parallel reduction with shared memory](#21-parallel-reduction-with-shared-memory)
+  - [2.2 Matrix transpose with shared memory](#22-matrix-transpose-with-shared-memory)
 
 ## 1. Introduction to shared memory
 
@@ -371,5 +373,8 @@ Similar to square shared memory:
 
 Note that in this demo, the padding should be 2 in order to achieve conflict-free access. (The analysis is easy, do it yourself :D)  
 
-## Using shared memory to reduce global memory access  
+## 2. Using shared memory to reduce global memory access  
 
+### 2.1 Parallel reduction with shared memory  
+
+### 2.2 Matrix transpose with shared memory  
