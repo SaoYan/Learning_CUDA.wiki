@@ -13,6 +13,7 @@
   - [1.5 Case study](#15-case-study)
     - [Square shared memory](#square-shared-memory)
     - [Rectangular shared memory](#rectangular-shared-memory)
+- [Using shared memory to reduce global memory access](#using-shared-memory-to-reduce-global-memory-access)
 
 ## 1. Introduction to shared memory
 
@@ -368,4 +369,7 @@ Similar to square shared memory:
 * row-based v.s. col-based  
 * memory padding  
 
-Note that in this demo, the padding should be 2 in order to achieve conflict-free access.  
+Note that in this demo, the padding should be 2 in order to achieve conflict-free access. (The analysis is easy, do it yourself :D)  
+
+## Using shared memory to reduce global memory access  
+
