@@ -360,3 +360,12 @@ __global__ void writeColReadColDynamicPad(int *out) {
 
 #### Rectangular shared memory  
 
+[The full code is here.](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/sharedMemRect.cu)  
+
+Similar to square shared memory:  
+
+* statically v.s. dynamically  
+* row-based v.s. col-based  
+* memory padding  
+
+Note that in this demo, the padding should be 2 in order to achieve conflict-free access.  
