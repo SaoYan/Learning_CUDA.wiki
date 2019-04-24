@@ -266,9 +266,27 @@ The profiling results clearly shows bank conflicts:
 Now use memory padding to resolve the conflict caused by col-based access:  
 
 ```
+ __global__ void writeColReadColPad(int *out) {
+    // static shared memory with memory padding
+    __shared__ int tile[BDIMY][BDIMX + PADDING];
 
+    // mapping from thread index to global memory index
+    // assuming only one block
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    // shared memory store operation
+    tile[threadIdx.x][threadIdx.y] = idx;
+
+    // wait for all threads to complete
+    __syncthreads();
+
+    // shared memory load operation
+    // global memory store operation
+    out[idx] = tile[threadIdx.x][threadIdx.y];
+}
 ```
 
-#### Rectangular shared memory  
+![](asset/ch5_3.png)  
 
+#### Rectangular shared memory  
 
