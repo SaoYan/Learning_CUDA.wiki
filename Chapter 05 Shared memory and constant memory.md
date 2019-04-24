@@ -206,11 +206,16 @@ Declaring a variable in global or shared memory using the *volatile* qualifier p
 
 A simple demo: allocating shared memory of a 32x32 integer array;  
 ```
-__shared__ int tile[32][32];
+#define BDIMX 32
+#define BDIMY 32
 ```
 ![](asset/ch5_1.png)  
 
 using block(32, 32) and grid(1, 1); writing data into shared memory, then loading data from shared memory and writing to global memory  
+
+[The full code is here.](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/sharedMemSquare.cu)
+
+1. Statically declared shared memory - row-based v.s. col-based  
 
 There are two different layout of write data to shared memory: *tile[threadIdx.y][threadIdx.x]* (row-based) or *tile[threadIdx.x][threadIdx.y]* (column-based). The former one is conflict-free, while the latter one causes 32-way conflict.  
 
@@ -252,9 +257,7 @@ __global__ void writeColReadCol (int *out) {
     // global memory store operation
     out[idx] = tile[threadIdx.x][threadIdx.y];
 }
-```
-
-[The full code is here.](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/sharedMemSquare.cu)  
+```  
 
 ```
 nvprof --metrics shared_load_transactions_per_request,shared_store_transactions_per_request ./sharedMemSquare
@@ -263,10 +266,57 @@ nvprof --metrics shared_load_transactions_per_request,shared_store_transactions_
 The profiling results clearly shows bank conflicts:  
 ![](asset/ch5_2.png)  
 
+2. Dynamically declared shared memory  
+
+```
+__global__ void writeRowReadRowDynamic(int *out) {
+    // dynamic shared memory
+    extern __shared__ int tile[];
+
+    // mapping from thread index to global memory index
+    // assuming only one block
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    // shared memory store operation
+    tile[idx] = idx;
+
+    // wait for all threads to complete
+    __syncthreads();
+
+    // shared memory load operation
+    // global memory store operation
+    out[idx] = tile[idx];
+}
+
+__global__ void writeColReadColDynamic(int *out) {
+    // dynamic shared memory
+    extern __shared__ int tile[];
+
+    // mapping from thread index to global memory index
+    // assuming only one block
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    // shared memory store 
+    int colIdx = threadIdx.x * blockDim.y + threadIdx.y; // col-based index
+    tile[colIdx] = idx;
+
+    // wait for all threads to complete
+    __syncthreads();
+
+    // shared memory load operation
+    // global memory store operation
+    out[idx] = tile[colIdx];
+}
+```
+
+3. Memory padding  
+
 Now use memory padding to resolve the conflict caused by col-based access:  
 
 ```
- __global__ void writeColReadColPad(int *out) {
+#define PADDING 1
+
+__global__ void writeColReadColPad(int *out) {
     // static shared memory with memory padding
     __shared__ int tile[BDIMY][BDIMX + PADDING];
 
@@ -283,6 +333,26 @@ Now use memory padding to resolve the conflict caused by col-based access:
     // shared memory load operation
     // global memory store operation
     out[idx] = tile[threadIdx.x][threadIdx.y];
+}
+
+__global__ void writeColReadColDynamicPad(int *out) {
+    // dynamic shared memory
+    extern __shared__ int tile[];
+
+    // mapping from thread index to global memory index
+    // assuming only one block
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    // shared memory store operation
+    int colIdx = threadIdx.x * (blockDim.y + PADDING) + threadIdx.y; // col-based index
+    tile[colIdx] = idx;
+
+    // wait for all threads to complete
+    __syncthreads();
+
+    // shared memory load operation
+    // global memory store operation
+    out[idx] = tile[colIdx];
 }
 ```
 
