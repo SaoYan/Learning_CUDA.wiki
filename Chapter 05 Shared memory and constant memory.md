@@ -9,6 +9,10 @@
   - [1.4 Synchronization](#14-synchronization)
     - [Explicit barrier](#explicit-barrier)
     - [Memory fence](#memory-fence)
+    - [Volatile qualifier](#volatile-qualifier)
+  - [1.5 Case study](#15-case-study)
+    - [Square shared memory](#square-shared-memory)
+    - [Rectangular shared memory](#rectangular-shared-memory)
 
 ## 1. Introduction to shared memory
 
@@ -183,4 +187,88 @@ else {
 **There is no inter-block synchronization**. If a CUDA kernel requires global synchronization across blocks, you can split the kernel apart at the synchronization point and performing multiple kernel launches. Because each successive kernel launch must wait for the preceding kernel launch to complete (more precisely, CUDA operations issued to the **same stream** always serialize.), this produces an implicit global barrier.  
 
 #### Memory fence  
+
+Memory fence functions ensure that any memory write before the fence is visible to other threads after the fence. Note that memory fences do not perform any thread synchronization, and so it is not necessary for all threads in a block to actually execute this instruction.  
+
+There are three variants of memory fences depending on the desired scope: block, grid, or system.  
+
+* *\_\_threadfence_block()* creates a memory fence within a thread block  
+* *\_\_threadfence()* creates a memory fence at the grid level; it stalls the calling thread until all of its writes to global memory are visible to all threads in the same grid.  
+* *\_\_threadfence_system()* sets a memory fence across the system (including host and device); it stalls the calling thread to ensure all its writes to global memory, page-locked host memory, and the memory of other devices are visible to all threads in all devices and host threads.  
+
+#### Volatile qualifier  
+
+Declaring a variable in global or shared memory using the *volatile* qualifier prevents compiler optimization which might temporally cache data in registers or local memory. With the volatile qualifier, the compiler assumes that the variable’s value can be changed or used at any time by any other thread. Therefore, **any reference to this variable is compiled to a global memory read or global memory write instruction that skips the cache.**  
+
+### 1.5 Case study  
+
+#### Square shared memory  
+
+A simple demo: allocating shared memory of a 32x32 integer array;  
+```
+__shared__ int tile[32][32];
+```
+![](asset/ch5_1.png)  
+
+using block(32, 32) and grid(1, 1); writing data into shared memory, then loading data from shared memory and writing to global memory  
+
+There are two different layout of write data to shared memory: *tile[threadIdx.y][threadIdx.x]* (row-based) or *tile[threadIdx.x][threadIdx.y]* (column-based). The former one is conflict-free, while the latter one causes 32-way conflict.  
+
+```
+__global__ void writeRowReadRow (int *out) {
+    // static shared memory
+    __shared__ int tile[BDIMY][BDIMX];
+
+    // mapping from thread index to global memory index
+    // assuming only one block
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    // shared memory store operation
+    tile[threadIdx.y][threadIdx.x] = idx;
+
+    // wait for all threads to complete
+    __syncthreads();
+
+    // shared memory load operation
+    // global memory store operation
+    out[idx] = tile[threadIdx.y][threadIdx.x] ;
+}
+
+__global__ void writeColReadCol (int *out) {
+    // static shared memory
+    __shared__ int tile[BDIMY][BDIMX];
+
+    // mapping from thread index to global memory index
+    // assuming only one block
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    // shared memory store operation
+    tile[threadIdx.x][threadIdx.y] = idx;
+
+    // wait for all threads to complete
+    __syncthreads();
+
+    // shared memory load operation
+    // global memory store operation
+    out[idx] = tile[threadIdx.x][threadIdx.y];
+}
+```
+
+[The full code is here.](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/sharedMemSquare.cu)  
+
+```
+nvprof --metrics shared_load_transactions_per_request,shared_store_transactions_per_request ./sharedMemSquare
+```
+
+The profiling results clearly shows bank conflicts:  
+![](asset/ch5_2.png)  
+
+Now use memory padding to resolve the conflict caused by col-based access:  
+
+```
+
+```
+
+#### Rectangular shared memory  
+
 
