@@ -17,7 +17,6 @@
   - [2.1 Parallel reduction with shared memory](#21-parallel-reduction-with-shared-memory)
     - [Leveraging shared memory](#leveraging-shared-memory)
     - [Loop unrolling](#loop-unrolling)
-    - [Dynamically declaring shared memory](#dynamically-declaring-shared-memory)
   - [2.2 Matrix transpose with shared memory](#22-matrix-transpose-with-shared-memory)
 
 ## 1. Introduction to shared memory
@@ -378,6 +377,10 @@ Note that in this demo, the padding should be 2 in order to achieve conflict-fre
 
 ## 2. Using shared memory to reduce global memory access  
 
+The benefits of using shared memory include:  
+* caching data on-chip, thereby reducing the number of global memory accesses (demo: parallel reduction with shared memory)  
+* avoiing non-coalesced global memory access (demo: matrix transpose using shared memory)  
+
 ### 2.1 Parallel reduction with shared memory  
 
 Using shared memory improves performance due to less global memory access (shared memory is on-chip and has much lower latency than global memory). This can be verified using *gld_transactions* and *gst_transactions* metrics.  
@@ -581,6 +584,43 @@ __global__ void reduceSharedMemUnroll8(int *g_idata, int * g_odata, const int n)
 }
 ```
 
-#### Dynamically declaring shared memory  
-
 ### 2.2 Matrix transpose with shared memory  
+
+![](asset/ch5_4.png)  
+
+```
+#define BLOCKX 32
+#define BLOCKY 16
+
+__global__ void transposeShared(float *in, float *out, int nx, int ny) {
+    // shared memory
+    __shared__ float smem[BLOCKY][BLOCKX];
+
+    // global memory index for original matrix
+    int ix = blockDim.x * blockIdx.x + threadIdx.x;
+    int iy = blockDim.y * blockIdx.y + threadIdx.y;
+
+    // transposed index in shared memory
+    int irow = (threadIdx.y * blockDim.x + threadIdx.x) % blockDim.y;
+    int icol = (threadIdx.y * blockDim.x + threadIdx.x) / blockDim.y;
+
+    // global memory index for transposed matrix
+    int ox = blockDim.y * blockIdx.y + irow;
+    int oy = blockDim.x * blockIdx.x + icol;
+
+    if (ix < nx && iy < ny) {
+        smem[threadIdx.y][threadIdx.x] = in[iy * nx + ix];
+        __syncthreads();
+        out[oy * ny + ox] = smem[irow][icol];
+    }
+}
+
+... ...
+
+dim3 block(BLOCKX, BLOCKY);
+dim3 grid((nx + block.x - 1) / block.x, (ny + block.y - 1) / block.y);
+transposeShared<<<grid, block>>>(d_in, d_out, nx, ny);
+```
+
+All other aforementioned things (memory padding, dynamic shared memory) can also be applied here.  
+[The full code is here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/matrixTransposeShared.cu)  
