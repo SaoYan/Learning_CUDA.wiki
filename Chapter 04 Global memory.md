@@ -30,8 +30,8 @@
     - [[unconcise] Unrolling](#unconcise-unrolling)
     - [Exposing more parallelism](#exposing-more-parallelism)
 - [4. What bandwith can a kernel achieve](#4-what-bandwith-can-a-kernel-achieve)
-  - [Case study: matrix transpose](#case-study-matrix-transpose)
-  - [Diagonal transpose](#diagonal-transpose)
+  - [4.1 Case study: matrix transpose](#41-case-study-matrix-transpose)
+  - [4.2 Diagonal transpose](#42-diagonal-transpose)
 - [APPENDIX A - More on unified memory](#appendix-a---more-on-unified-memory)
   - [Maximizing Unified Memory Performance in CUDA](#maximizing-unified-memory-performance-in-cuda)
     - [No pre-fetching; normal kernel](#no-pre-fetching-normal-kernel)
@@ -639,7 +639,7 @@ Experiments in the books are as follows:
 
 Basic question: Sometimes a bad access pattern is inherent to the nature of the problem at hand. How good is good enough for such a kernel?   
 
-### Case study: matrix transpose
+### 4.1 Case study: matrix transpose
 
 1. Host-side  
 
@@ -710,7 +710,7 @@ Analysis of kernel 2:
 
 Performance: kernel 2 better than kernel 1  
 
-### Diagonal transpose  
+### 4.2 Diagonal transpose  
 
 From the hardware perspective all blocks are arranged one-dimensionally. Each block has its own unique identifier ([CUDA Thread Indexing Cheatsheet](https://github.com/SaoYan/Learning_CUDA/blob/master/assets/CUDA-Thread-Indexing-Cheatsheet.pdf)). When a kernel is launched, the order in which thread blocks are assigned to SMs is determined by the block ID, but the speed and order in which thread blocks complete is not deterministic.   
 
@@ -753,13 +753,18 @@ In the book, diagonal-transpose performs better than Cartesian coordinates in th
 ![](asset/ch4_34.png)  
 
 ***
-In my experiments (GTX 1080 Ti), whether diagonal or Cartesian coordinates is better depends on execution configuration. Below are some results:  
+In my experiments (GTX 1080 Ti), the degree of performance gain depends on execution configuration. Below are some results:  
 
 Matrix size: 2048 x 2048  
 X-axis: block size  
 Y-axis: execution time (ms)  
 
 ![](asset/ch4_35.png)  
+
+***
+
+***
+Using shared memory can avoic uncoalesced gloal memory access: [matrix transpose with shared memory](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-05-Shared-memory-and-constant-memory#22-matrix-transpose-with-shared-memory)  
 
 ***
 

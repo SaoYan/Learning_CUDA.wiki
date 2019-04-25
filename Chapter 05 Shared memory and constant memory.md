@@ -1,4 +1,4 @@
-- [1. Introduction to shared memory](#1-introduction-to-shared-memory)
+- [1. Shared memory](#1-shared-memory)
   - [1.1 Shared memory allocation](#11-shared-memory-allocation)
   - [1.2 Shared memory banks and access mode](#12-shared-memory-banks-and-access-mode)
     - [Banks](#banks)
@@ -13,13 +13,14 @@
   - [1.5 Case study](#15-case-study)
     - [Square shared memory](#square-shared-memory)
     - [Rectangular shared memory](#rectangular-shared-memory)
-- [2. Using shared memory to reduce global memory access](#2-using-shared-memory-to-reduce-global-memory-access)
+- [2. Shared memory application](#2-shared-memory-application)
   - [2.1 Parallel reduction with shared memory](#21-parallel-reduction-with-shared-memory)
     - [Leveraging shared memory](#leveraging-shared-memory)
     - [Loop unrolling](#loop-unrolling)
   - [2.2 Matrix transpose with shared memory](#22-matrix-transpose-with-shared-memory)
+- [3. Constant memory](#3-constant-memory)
 
-## 1. Introduction to shared memory
+## 1. Shared memory
 
 * A fixed amount of shared memory is allocated to each thread block when it starts executing. This shared memory address space is shared by all threads in a thread block. Its contents have the same lifetime as the thread block in which it was created.   
 * Shared memory accesses are issued per warp. Ideally, each request to access shared memory by a warp is serviced in one transaction. In the worst case, each request to shared memory is executed sequentially in 32 unique transactions.  
@@ -375,7 +376,7 @@ Similar to square shared memory:
 
 Note that in this demo, the padding should be 2 in order to achieve conflict-free access. (The analysis is easy, do it yourself :D)  
 
-## 2. Using shared memory to reduce global memory access  
+## 2. Shared memory application  
 
 The benefits of using shared memory include:  
 * caching data on-chip, thereby reducing the number of global memory accesses (demo: parallel reduction with shared memory)  
@@ -624,3 +625,5 @@ transposeShared<<<grid, block>>>(d_in, d_out, nx, ny);
 
 All other aforementioned things (memory padding, dynamic shared memory) can also be applied here.  
 [The full code is here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/matrixTransposeShared.cu)  
+
+## 3. Constant memory  
