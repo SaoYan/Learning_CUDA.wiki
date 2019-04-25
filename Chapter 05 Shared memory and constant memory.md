@@ -15,6 +15,9 @@
     - [Rectangular shared memory](#rectangular-shared-memory)
 - [2. Using shared memory to reduce global memory access](#2-using-shared-memory-to-reduce-global-memory-access)
   - [2.1 Parallel reduction with shared memory](#21-parallel-reduction-with-shared-memory)
+    - [Leveraging shared memory](#leveraging-shared-memory)
+    - [Loop unrolling](#loop-unrolling)
+    - [Dynamically declaring shared memory](#dynamically-declaring-shared-memory)
   - [2.2 Matrix transpose with shared memory](#22-matrix-transpose-with-shared-memory)
 
 ## 1. Introduction to shared memory
@@ -376,5 +379,208 @@ Note that in this demo, the padding should be 2 in order to achieve conflict-fre
 ## 2. Using shared memory to reduce global memory access  
 
 ### 2.1 Parallel reduction with shared memory  
+
+Using shared memory improves performance due to less global memory access (shared memory is on-chip and has much lower latency than global memory). This can be verified using *gld_transactions* and *gst_transactions* metrics.  
+
+But keep in mind that the shared memory is limited resource, and allocating too much shared memory will reduce the number of blocks scheduled on each SM.  
+
+#### Leveraging shared memory  
+
+* baseline without shared memory ([complete unrolling](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#54-complete-unrolling); [unrolling warps](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#53-parellel-reduction-with-unrolled-warps))  
+
+```
+__global__ void reduceGlobalMem(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x;
+
+    // in-place reduction and complete unroll
+    if (blockDim.x >= 1024 && tid < 512) idata[tid] += idata[tid + 512];
+    __syncthreads();
+
+    if (blockDim.x >= 512 && tid < 256) idata[tid] += idata[tid + 256];
+    __syncthreads();
+
+    if (blockDim.x >= 256 && tid < 128) idata[tid] += idata[tid + 128];
+    __syncthreads();
+
+    if (blockDim.x >= 128 && tid < 64) idata[tid] += idata[tid + 64];
+    __syncthreads();
+
+    // unrolling wrap
+    if (tid < 32) {
+        volatile int *vmem = idata;
+        vmem[tid] += vmem[tid + 32];
+        vmem[tid] += vmem[tid + 16];
+        vmem[tid] += vmem[tid +  8];
+        vmem[tid] += vmem[tid +  4];
+        vmem[tid] += vmem[tid +  2];
+        vmem[tid] += vmem[tid +  1];
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+* using shared memory  
+
+```
+#define BLOCKSIZE 128
+
+__global__ void reduceSharedMem(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x;
+
+    // shared memory
+    __shared__ int smem[BLOCKSIZE];
+    smem[tid] = idata[tid];
+    __syncthreads();
+
+    // in-place reduction and complete unroll
+    if (blockDim.x >= 1024 && tid < 512) smem[tid] += smem[tid + 512];
+    __syncthreads();
+
+    if (blockDim.x >= 512 && tid < 256) smem[tid] += smem[tid + 256];
+    __syncthreads();
+
+    if (blockDim.x >= 256 && tid < 128) smem[tid] += smem[tid + 128];
+    __syncthreads();
+
+    if (blockDim.x >= 128 && tid < 64) smem[tid] += smem[tid + 64];
+    __syncthreads();
+
+    // unrolling warp
+    if (tid < 32) {
+        volatile int *vmem = smem;
+        vmem[tid] += vmem[tid + 32];
+        vmem[tid] += vmem[tid + 16];
+        vmem[tid] += vmem[tid +  8];
+        vmem[tid] += vmem[tid +  4];
+        vmem[tid] += vmem[tid +  2];
+        vmem[tid] += vmem[tid +  1];
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = smem[0];
+}
+```
+
+#### Loop unrolling  
+
+The main benefits of loop unrolling lie in two aspects: increasing global memory throughput by exposing more parallel instructions per thread; reducing global memory store transactions  
+
+* baseline without shared memory  
+
+```
+__global__ void reduceGlobalMemUnroll8(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x * 8 + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // convert global data pointer to the local pointer of this block
+    int *idata = g_idata + blockIdx.x * blockDim.x * 8;
+
+    // unrolling 8
+    if (idx + 7 * blockDim.x < n) {
+        int a1 = g_idata[idx];
+        int a2 = g_idata[idx + blockDim.x];
+        int a3 = g_idata[idx + 2 * blockDim.x];
+        int a4 = g_idata[idx + 3 * blockDim.x];
+        int a5 = g_idata[idx + 4 * blockDim.x];
+        int a6 = g_idata[idx + 5 * blockDim.x];
+        int a7 = g_idata[idx + 6 * blockDim.x];
+        int a8 = g_idata[idx + 7 * blockDim.x];
+        g_idata[idx] = a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8;
+    }
+    __syncthreads();
+
+    // in-place reduction and complete unroll
+    if (blockDim.x >= 1024 && tid < 512) idata[tid] += idata[tid + 512];
+    __syncthreads();
+
+    if (blockDim.x >= 512 && tid < 256) idata[tid] += idata[tid + 256];
+    __syncthreads();
+
+    if (blockDim.x >= 256 && tid < 128) idata[tid] += idata[tid + 128];
+    __syncthreads();
+
+    if (blockDim.x >= 128 && tid < 64) idata[tid] += idata[tid + 64];
+    __syncthreads();
+
+    // unrolling warp
+    if (tid < 32) {
+        volatile int *vmem = idata;
+        vmem[tid] += vmem[tid + 32];
+        vmem[tid] += vmem[tid + 16];
+        vmem[tid] += vmem[tid +  8];
+        vmem[tid] += vmem[tid +  4];
+        vmem[tid] += vmem[tid +  2];
+        vmem[tid] += vmem[tid +  1];
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = idata[0];
+}
+```
+
+* using shared memory  
+
+```
+__global__ void reduceSharedMemUnroll8(int *g_idata, int * g_odata, const int n) {
+    const int idx = blockIdx.x * blockDim.x * 8 + threadIdx.x;
+    if (idx >= n) return;
+    const int tid = threadIdx.x;
+
+    // unrolling 8
+    __shared__ int smem[BLOCKSIZE];
+    int temp = 0;
+    if (idx + 7 * blockDim.x < n) {
+        int a1 = g_idata[idx];
+        int a2 = g_idata[idx + blockDim.x];
+        int a3 = g_idata[idx + 2 * blockDim.x];
+        int a4 = g_idata[idx + 3 * blockDim.x];
+        int a5 = g_idata[idx + 4 * blockDim.x];
+        int a6 = g_idata[idx + 5 * blockDim.x];
+        int a7 = g_idata[idx + 6 * blockDim.x];
+        int a8 = g_idata[idx + 7 * blockDim.x];
+        temp = a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8;
+    }
+    smem[tid] = temp;
+    __syncthreads();
+
+    // in-place reduction and complete unroll
+    if (blockDim.x >= 1024 && tid < 512) smem[tid] += smem[tid + 512];
+    __syncthreads();
+
+    if (blockDim.x >= 512 && tid < 256) smem[tid] += smem[tid + 256];
+    __syncthreads();
+
+    if (blockDim.x >= 256 && tid < 128) smem[tid] += smem[tid + 128];
+    __syncthreads();
+
+    if (blockDim.x >= 128 && tid < 64) smem[tid] += smem[tid + 64];
+    __syncthreads();
+
+    // unrolling warp
+    if (tid < 32) {
+        volatile int *vmem = smem;
+        vmem[tid] += vmem[tid + 32];
+        vmem[tid] += vmem[tid + 16];
+        vmem[tid] += vmem[tid +  8];
+        vmem[tid] += vmem[tid +  4];
+        vmem[tid] += vmem[tid +  2];
+        vmem[tid] += vmem[tid +  1];
+    }
+
+    if (tid == 0) g_odata[blockIdx.x] = smem[0];
+}
+```
+
+#### Dynamically declaring shared memory  
 
 ### 2.2 Matrix transpose with shared memory  

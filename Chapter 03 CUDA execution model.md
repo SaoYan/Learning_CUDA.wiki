@@ -16,7 +16,7 @@
 - [5. Unrolling loops](#5-unrolling-loops)
   - [5.1 Basic idea of loop unrolling](#51-basic-idea-of-loop-unrolling)
   - [5.2 Parellel reduction with loop unrolling](#52-parellel-reduction-with-loop-unrolling)
-  - [5.3 Parellel reduction with unrolled wraps](#53-parellel-reduction-with-unrolled-wraps)
+  - [5.3 Parellel reduction with unrolled warps](#53-parellel-reduction-with-unrolled-warps)
   - [5.4 Complete unrolling](#54-complete-unrolling)
   - [5.5 Template functions](#55-template-functions)
 - [6. Dynamic parallelism](#6-dynamic-parallelism)
@@ -31,7 +31,7 @@ How to maximize the performance?
 * Avoid warp divergence (refer to *3.2 warp divergence*, *4. Avoiding branch divergence*)  
   * **Note** The size of the innermost dimension of a thread block (ie. blockDim.x) plays a key role in performance. For example, block(256,1) will outperform block(1,256), because the in the former configuration the innermost dimension is a multiple of 32.  
 * Striking a balance between latency hiding and resource utilization
-  * Maximize the number of active wraps to hide latency (refer to *3.4 Latency hiding*)   
+  * Maximize the number of active warps to hide latency (refer to *3.4 Latency hiding*)   
   * (and at the same time) Should be aware of the limitation of conpute resources. (refer to *3.3 Resource partitioning*)   
 * Choose proper grid and block dimension   
 ![](asset/ch3_15.png)  
@@ -62,7 +62,7 @@ There are two different metrics for describing GPU performance:
   * When a kernel grid is launched, the thread blocks of that kernel grid are distributed among available SMs for execution.  
   * **A thread block is scheduled on only one SM**; an SM can hold more than one thread block at the same time.  
   * Shared memory and registers are resources in each SM. **Shared memory is partitioned among thread blocks** resident on the SM and **registers are partitioned among threads**.  
-  * While all threads in a thread block run logically in parallel, not all threads can execute physically at the same time (because the number of active wraps is limited by SM resources).  
+  * While all threads in a thread block run logically in parallel, not all threads can execute physically at the same time (because the number of active warps is limited by SM resources).  
 * Single Instruction Multiple Thread (SIMT)  
   * **Threads are executed in groups of 32 called warps**. All threads in a warp execute the same instruction at the same time.  
   * Optimizing your workloads to fit within the boundaries of a warp (group of 32 threads) will generally lead to more efficient utilization of GPU compute resources.  
@@ -224,20 +224,20 @@ Some of the key limits:
 Full compute resource utilization is achieved when all warp schedulers have an eligible warp at every clock cycle. This ensures that the latency of each instruction can be hidden by issuing other instructions in other resident warps.  
 ![](asset/ch3_11.png)  
 
-2. Estimate required number of active wraps - arithmetic instruction  
+2. Estimate required number of active warps - arithmetic instruction  
 Example: given the following device properties:  
 ![](asset/ch3_12.png)  
 
 Take Fermi for example:  
 * Required parallelism: 20 (latency) * 32 (throughput) = 640 (operations)   
 * One warp executing one instruction corresponds to 32 operations  
-* The required number of warps per SM to maintain full compute resource utilization: 640 (operations) / 32 (operations/warp) = 20 (wraps)  
+* The required number of warps per SM to maintain full compute resource utilization: 640 (operations) / 32 (operations/warp) = 20 (warps)  
 
 How to increase parallelism (hide latency):  
 * Instruction-level parallelism (ILP): more independent instructions within a thread  
 * Thread-level parallelism (TLP): more concurrently eligible threads  
 
-3. Estimate required number of active wraps - memory instruction  
+3. Estimate required number of active warps - memory instruction  
 Example: given the following device properties:  
 ![](asset/ch3_13.png)  
 
@@ -250,7 +250,7 @@ nvidia-smi -a -q -d CLOCK | fgrep -A 3 "Max Clocks" | fgrep "Memory"
 * Required parallelism: 800 * 92 = 73600 (bytes) ~ 74 (kb) (Note: This value is for the entire device, not per SM, because memory bandwidth is given for the entire device.)  
 * Connecting these values to warp or thread counts depends on the application. Suppose each thread moves one float of data (4 bytes):  
   * Required active threads: 74kb / 4 ~ 18500 threads  
-  * Required active wraps: 18500 threads / 32 (threads/warp) ~ 579 warps  
+  * Required active warps: 18500 threads / 32 (threads/warp) ~ 579 warps  
 * The Fermi architecture has 16 SMs --> requiring 579 / 16 ~ 36 warps per SM  
 
 How to increase parallelism (hide latency):  
@@ -259,9 +259,9 @@ How to increase parallelism (hide latency):
 
 4. Occupancy  
 
-Occupancy = active wraps (per SM) / maximum wraps (per SM)  
+Occupancy = active warps (per SM) / maximum warps (per SM)  
 
-* Code sample to get some device infomation (including maximum wraps per SM)  
+* Code sample to get some device infomation (including maximum warps per SM)  
 
 ```
 int main(int argc, char *argv[]) {
@@ -420,11 +420,11 @@ __global__ void reduceNeighboredLessDiv(int *g_idata, int * g_odata, const int n
 ```
 
 Q: Why less divergence in this implementation?  
-A: Suppose block size is 512 (16 wraps). In the first iteration, the first 8 wraps are active; in the second iteration, the first 4 wraps are active, ... The key point is, **all threads in a thread perform the same execution**, so there is no divergence (in the first few iterations).   
+A: Suppose block size is 512 (16 warps). In the first iteration, the first 8 warps are active; in the second iteration, the first 4 warps are active, ... The key point is, **all threads in a thread perform the same execution**, so there is no divergence (in the first few iterations).   
 
 Q: Is this implementation perfect?  
 A: No. Imagine in the last several iterations, the number of active threads < 32, there will be divergence.  
-How to deal with this? See [*5.3 Parellel reduction with unrolled wraps*](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#53-parellel-reduction-with-unrolled-wraps)  
+How to deal with this? See [*5.3 Parellel reduction with unrolled warps*](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-03-CUDA-execution-model#53-parellel-reduction-with-unrolled-warps)  
 
 ### 4.3 Reducing with interleaved pairs  
 
@@ -580,7 +580,7 @@ __global__ void reduceUnrolling8(int *g_idata, int * g_odata, const int n) {
 }
 ```
 
-### 5.3 Parellel reduction with unrolled wraps  
+### 5.3 Parellel reduction with unrolled warps  
 
 Now let's consider the following situation: in the last few iterations, the number of active threads < 32 (that is, only a single warp will be scheduled).  
 1. There will be divergence in this case.  
@@ -638,7 +638,7 @@ Note that the variable vmem is declared with the volatile qualifier, which tells
 it must store *vmem[tid]* back to global memory **with every assignment**. If the volatile qualifier
 is omitted, this code will not work correctly because the compiler or cache may optimize out some reads or writes to global or shared memory.   
 
-Why not unroll wraps like this:  
+Why not unroll warps like this:  
 
 ```
 if (tid < 32) {

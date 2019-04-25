@@ -812,7 +812,7 @@ Note: The number 24 above is not the total number of GPU faults, but rather the 
 #### No pre-fetching; on warp per page  
 
 Q: Why there are so many GPU page faults?  
-A: In the kernel above, there are many difference wraps visit each memory page. The driver must filter duplicate faults and transfer each page just once. Moreover, for this simple implementation very few different pages are accessed at the same time. Therefore, during fault processing the driver doesn't have enough information about what data can be migrated to the GPU.  
+A: In the kernel above, there are many difference warps visit each memory page. The driver must filter duplicate faults and transfer each page just once. Moreover, for this simple implementation very few different pages are accessed at the same time. Therefore, during fault processing the driver doesn't have enough information about what data can be migrated to the GPU.  
 
 We can modify the kernel to **let one warp process one page**. This decreases GPU page faults to a large degree.  
 
