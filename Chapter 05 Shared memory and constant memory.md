@@ -19,6 +19,8 @@
     - [Loop unrolling](#loop-unrolling)
   - [2.2 Matrix transpose with shared memory](#22-matrix-transpose-with-shared-memory)
 - [3. Constant memory](#3-constant-memory)
+  - [3.1 Introduction](#31-introduction)
+  - [3.2 Case study - 1D stencil](#32-case-study---1d-stencil)
 
 ## 1. Shared memory
 
@@ -627,3 +629,31 @@ All other aforementioned things (memory padding, dynamic shared memory) can also
 [The full code is here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/matrixTransposeShared.cu)  
 
 ## 3. Constant memory  
+
+### 3.1 Introduction  
+
+* Constant memory is **read-only from kernel**, but it is both readable and writable from the host.  
+* Constant memory resides in device DRAM (like global memory) and has a dedicated on-chip cache. Like the L1 cache and shared memory, reading from the per-SM constant cache has a much lower latency than reading directly from constant memory.  
+* **It is best if all threads in a warp access the same location in constant memory**. Accesses to different addresses by threads within a warp are serialized.   
+* Constant variables must be **declared in global scope** with the qualifier *\_\_constant\_\_*, and the values are set using the function:  
+```
+cudaError_t cudaMemcpyToSymbol(const void *symbol, const void * src, size_t count, size_t offset, cudaMemcpyKind kind)
+```
+* The lifespan of constant variables is the whole application. They are accessible from all threads within a grid and from the host.  
+
+### 3.2 Case study - 1D stencil  
+
+1. Background  
+![](asset/ch5_5.png)  
+
+2. Implementation - using constant memory  
+
+In the above fomular, the coefficients *c0*, *c1*, *c2*, and *c3* are the same across all threads and are never modified. This makes them excellent candidates for constant memory because (1) they are read-only (2) every thread in a warp references the same constant memory location at the same time  
+
+[The full code is here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/stencilConstantMem.cu)  
+
+3. Comparing with the read-only cache  
+
+[Global memory's read-only cache](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-04-Global-memory#read-only-cache) is a separate cache with separate memory bandwidth from normal global memory reads.  
+
+Generally, the read-only cache is better for scattered reads than the L1 cache, but are not well optimized for uniform reads (all threads in a warp reading the same address). For the 1D stencil, constant mempry yields better performance than read-only cache.  
