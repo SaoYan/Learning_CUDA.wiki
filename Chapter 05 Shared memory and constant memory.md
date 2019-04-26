@@ -21,6 +21,9 @@
 - [3. Constant memory](#3-constant-memory)
   - [3.1 Introduction](#31-introduction)
   - [3.2 Case study - 1D stencil](#32-case-study---1d-stencil)
+- [4. Warp shuffle instruction](#4-warp-shuffle-instruction)
+  - [4.1 Introduction](#41-introduction)
+  - [4.2 Warp Shuffle Instruction APIs](#42-warp-shuffle-instruction-apis)
 
 ## 1. Shared memory
 
@@ -657,3 +660,63 @@ In the above fomular, the coefficients *c0*, *c1*, *c2*, and *c3* are the same a
 [Global memory's read-only cache](https://github.com/SaoYan/Learning_CUDA/wiki/Chapter-04-Global-memory#read-only-cache) is a separate cache with separate memory bandwidth from normal global memory reads.  
 
 Generally, the read-only cache is better for scattered reads than the L1 cache, but are not well optimized for uniform reads (all threads in a warp reading the same address). For the 1D stencil, constant mempry yields better performance than read-only cache.  
+
+## 4. Warp shuffle instruction  
+
+### 4.1 Introduction  
+
+1. The shuffle instruction  
+
+Starting with the Kepler family of GPUs (compute capability 3.0 or higher), the shuffle instruction was introduced to **allow threads in the same warp to directly read another thread’s register**.  
+
+Advantage:  
+* exchanging data with each other directly, rather than going through shared or global memory   
+* lower latency than shared memory  
+* not consuming extra memory to perform a data exchange  
+
+2. An important concept: **lane**  
+
+A lane simply refers to a single thread within a warp. Each lane in a warp is uniquely identified by a lane index in the range [0,31].  
+
+Example: 1D block   
+```
+warpID = threadIdx.x / 32
+laneID = threadIdx.x % 32
+```
+
+### 4.2 Warp Shuffle Instruction APIs  
+
+There are two sets of shuffle instructions: one for integer variables and another for float variables. Each set has four variants of the shuffle instruction.  
+
+For integers:
+
+1. *\_\_shfl*  
+
+```
+int __shfl(int var, int srcLane, int width=warpSize);
+```
+
+This function send *var* from *srcLane* to other threads, and return the value *var*. When *width=wrapSize* (default), the sharing scope is the whole warp; *width* can also be set to any power-of-2 between 2 and 32, then the warp will be divided into several segments with a separate shuffle operation performed in each segment.  
+
+e.g *int y = shfl(x, 3, 16);* Then threads 0 through 15 would receive the value of x from thread 3, and threads 16 through 31 would receive the value of x from thread 19.  
+
+2. *\_\_shfl_up*  
+
+```
+int __shfl_up(int var, unsigned int delta, int width=warpSize);
+```
+
+This function calculates the source lane index by subtracting delta from the caller’s lane index.  
+**Note:** There is no wrap around with *\_\_shfl_up*, so the lowest delta threads in a warp will be unchanged.   
+
+![](asset/ch5_6.png)  
+
+3. *\_\_shfl_down*  
+
+```
+int __shfl_down(int var, unsigned int delta, int width=warpSize);
+```
+
+This is exactly opposite to *\_\_shfl_up*   
+
+![](asset/ch5_7.png)  
