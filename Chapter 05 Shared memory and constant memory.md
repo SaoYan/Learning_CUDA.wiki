@@ -30,6 +30,8 @@
     - [*\_\_shfl_xor_sync*](#shflxorsync)
   - [4.3 Warp shuffle simple demos](#43-warp-shuffle-simple-demos)
     - [Broadcasting a value across a warp](#broadcasting-a-value-across-a-warp)
+    - [Shift within a warp](#shift-within-a-warp)
+    - [Shift within a warp with wrap around](#shift-within-a-warp-with-wrap-around)
 
 ## 1. Shared memory
 
@@ -694,9 +696,9 @@ laneID = threadIdx.x % 32
 
 [Reference](https://devblogs.nvidia.com/using-cuda-warp-level-primitives/)  
 
-**Before goingon:**  
+**Before going on:**  
 * For the following functions, *T* can be int, unsigned int, long, unsigned long, long long, unsigned long long, float or double. With the *cuda_fp16.h* header included, *T* can also be *__half* or *__half2*.  
-* For each function, the set of threads that participates in invoking each primitive is specified using a 32-bit *mask*. But this parameter does not act as what you must think... ([read this!](https://devtalk.nvidia.com/default/topic/1044437/cuda-programming-and-performance/what-does-mask-mean-in-warp-shuffle-functions-__shfl_sync-/))   
+* For each function, the set of threads that participates in invoking each primitive is specified using a 32-bit *mask*. But what you think of this parameter is probably wrong... [Be sure to read this.](https://devtalk.nvidia.com/default/topic/1044437/cuda-programming-and-performance/what-does-mask-mean-in-warp-shuffle-functions-__shfl_sync-/)   
 
 #### *\_\_shfl_sync*  
 
@@ -761,3 +763,27 @@ __global__ void shfl_broadcast(int *out, int *in, const int srcLane) {
 dim3 block(BDIMX);
 shfl_broadcast<<<1, block>>>(d_out, d_in, 2);
 ```
+
+#### Shift within a warp  
+
+```
+__global__ void shfl_up(int *out, int *in, const int offset) {
+    int value = in[threadIdx.x];
+    value = __shfl_up_sync(MASK, value, offset, blockDim.x);
+    out[threadIdx.x] = value;
+}
+
+__global__ void shfl_down(int *out, int *in, const int offset) {
+    int value = in[threadIdx.x];
+    value = __shfl_down_sync(MASK, value, offset, blockDim.x);
+    out[threadIdx.x] = value;
+}
+```
+
+#### Shift within a warp with wrap around  
+
+```
+
+```
+
+https://devblogs.nvidia.com/using-cuda-warp-level-primitives/
