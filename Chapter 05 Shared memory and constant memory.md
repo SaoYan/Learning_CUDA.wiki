@@ -24,6 +24,12 @@
 - [4. Warp shuffle instruction](#4-warp-shuffle-instruction)
   - [4.1 Introduction](#41-introduction)
   - [4.2 Warp Shuffle Instruction APIs](#42-warp-shuffle-instruction-apis)
+    - [*\_\_shfl_sync*](#shflsync)
+    - [*\_\_shfl_up_sync*](#shflupsync)
+    - [*\_\_shfl_down_sync*](#shfldownsync)
+    - [*\_\_shfl_xor_sync*](#shflxorsync)
+  - [4.3 Warp shuffle simple demos](#43-warp-shuffle-simple-demos)
+    - [Broadcasting a value across a warp](#broadcasting-a-value-across-a-warp)
 
 ## 1. Shared memory
 
@@ -686,37 +692,72 @@ laneID = threadIdx.x % 32
 
 ### 4.2 Warp Shuffle Instruction APIs  
 
-There are two sets of shuffle instructions: one for integer variables and another for float variables. Each set has four variants of the shuffle instruction.  
+[Reference](https://devblogs.nvidia.com/using-cuda-warp-level-primitives/)  
 
-For integers:
+**Before goingon:**  
+* For the following functions, *T* can be int, unsigned int, long, unsigned long, long long, unsigned long long, float or double. With the *cuda_fp16.h* header included, *T* can also be *__half* or *__half2*.  
+* For each function, the set of threads that participates in invoking each primitive is specified using a 32-bit *mask*. But this parameter does not act as what you must think... ([read this!](https://devtalk.nvidia.com/default/topic/1044437/cuda-programming-and-performance/what-does-mask-mean-in-warp-shuffle-functions-__shfl_sync-/))   
 
-1. *\_\_shfl*  
+#### *\_\_shfl_sync*  
 
 ```
-int __shfl(int var, int srcLane, int width=warpSize);
+T __shfl_sync(unsigned int mask, T var, int srcLane, int width = warpSize);
 ```
 
 This function send *var* from *srcLane* to other threads, and return the value *var*. When *width=wrapSize* (default), the sharing scope is the whole warp; *width* can also be set to any power-of-2 between 2 and 32, then the warp will be divided into several segments with a separate shuffle operation performed in each segment.  
 
-e.g *int y = shfl(x, 3, 16);* Then threads 0 through 15 would receive the value of x from thread 3, and threads 16 through 31 would receive the value of x from thread 19.  
+e.g *int y = __shfl_sync(0xffffffff, x, 3, 16);* Then threads 0 through 15 would receive the value of x from thread 3, and threads 16 through 31 would receive the value of x from thread 19.  
 
-2. *\_\_shfl_up*  
+#### *\_\_shfl_up_sync*  
 
 ```
-int __shfl_up(int var, unsigned int delta, int width=warpSize);
+T __shfl_up_sync(unsigned int mask, T var, unsigned int delta, int width = warpSize);
 ```
 
 This function calculates the source lane index by subtracting delta from the caller’s lane index.  
-**Note:** There is no wrap around with *\_\_shfl_up*, so the lowest delta threads in a warp will be unchanged.   
+**Note:** There is no wrap around with *\_\_shfl_up_sync*, so the lowest delta threads in a warp will be unchanged.   
 
 ![](asset/ch5_6.png)  
 
-3. *\_\_shfl_down*  
+#### *\_\_shfl_down_sync*  
 
 ```
-int __shfl_down(int var, unsigned int delta, int width=warpSize);
+T __shfl_up_sync(unsigned int mask, T var, unsigned int delta, int width = warpSize);
 ```
 
-This is exactly opposite to *\_\_shfl_up*   
+This is exactly opposite to *\_\_shfl_up_sync*   
 
 ![](asset/ch5_7.png)  
+
+#### *\_\_shfl_xor_sync*  
+
+```
+T __shfl_xor_sync(unsigned int mask, T var, int laneMask, int width = warpSize);
+```
+
+The intrinsic instruction calculates a source lane index by performing a bitwise XOR of the caller’s lane index with laneMask. The value held by the source thread is returned.   
+
+This instruction facilitates a butterfly addressing pattern:  
+![](asset/ch5_8.png)  
+
+### 4.3 Warp shuffle simple demos  
+
+[Get the full code here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/simpleShuffle.cu)  
+
+#### Broadcasting a value across a warp  
+
+```
+#define BDIMX 32
+#define MASK 0xffffffff
+
+__global__ void shfl_broadcast(int *out, int *in, const int srcLane) {
+    int value = in[threadIdx.x];
+    value = __shfl_sync(MASK, value, srcLane, blockDim.x);
+    out[threadIdx.x] = value;
+}
+
+... ...  
+
+dim3 block(BDIMX);
+shfl_broadcast<<<1, block>>>(d_out, d_in, 2);
+```
