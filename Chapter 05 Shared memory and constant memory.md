@@ -29,9 +29,6 @@
     - [*\_\_shfl_down_sync*](#shfldownsync)
     - [*\_\_shfl_xor_sync*](#shflxorsync)
   - [4.3 Warp shuffle simple demos](#43-warp-shuffle-simple-demos)
-    - [Broadcasting a value across a warp](#broadcasting-a-value-across-a-warp)
-    - [Shift within a warp](#shift-within-a-warp)
-    - [Shift within a warp with wrap around](#shift-within-a-warp-with-wrap-around)
 
 ## 1. Shared memory
 
@@ -745,45 +742,5 @@ This instruction facilitates a butterfly addressing pattern:
 ### 4.3 Warp shuffle simple demos  
 
 [Get the full code here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/simpleShuffle.cu)  
-
-#### Broadcasting a value across a warp  
-
-```
-#define BDIMX 32
-#define MASK 0xffffffff
-
-__global__ void shfl_broadcast(int *out, int *in, const int srcLane) {
-    int value = in[threadIdx.x];
-    value = __shfl_sync(MASK, value, srcLane, blockDim.x);
-    out[threadIdx.x] = value;
-}
-
-... ...  
-
-dim3 block(BDIMX);
-shfl_broadcast<<<1, block>>>(d_out, d_in, 2);
-```
-
-#### Shift within a warp  
-
-```
-__global__ void shfl_up(int *out, int *in, const int offset) {
-    int value = in[threadIdx.x];
-    value = __shfl_up_sync(MASK, value, offset, blockDim.x);
-    out[threadIdx.x] = value;
-}
-
-__global__ void shfl_down(int *out, int *in, const int offset) {
-    int value = in[threadIdx.x];
-    value = __shfl_down_sync(MASK, value, offset, blockDim.x);
-    out[threadIdx.x] = value;
-}
-```
-
-#### Shift within a warp with wrap around  
-
-```
-
-```
 
 https://devblogs.nvidia.com/using-cuda-warp-level-primitives/
