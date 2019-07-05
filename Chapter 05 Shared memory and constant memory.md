@@ -1,34 +1,35 @@
-- [1. Shared memory](#1-shared-memory)
-  - [1.1 Shared memory allocation](#11-shared-memory-allocation)
-  - [1.2 Shared memory banks and access mode](#12-shared-memory-banks-and-access-mode)
-    - [Banks](#banks)
-    - [Bankc conflict](#bankc-conflict)
-    - [Memory padding](#memory-padding)
-    - [Access mode configuration](#access-mode-configuration)
-  - [1.3 Configuring the amount of shared memory](#13-configuring-the-amount-of-shared-memory)
-  - [1.4 Synchronization](#14-synchronization)
-    - [Explicit barrier](#explicit-barrier)
-    - [Memory fence](#memory-fence)
-    - [Volatile qualifier](#volatile-qualifier)
-  - [1.5 Case study](#15-case-study)
-    - [Square shared memory](#square-shared-memory)
-    - [Rectangular shared memory](#rectangular-shared-memory)
-- [2. Shared memory application](#2-shared-memory-application)
-  - [2.1 Parallel reduction with shared memory](#21-parallel-reduction-with-shared-memory)
-    - [Leveraging shared memory](#leveraging-shared-memory)
-    - [Loop unrolling](#loop-unrolling)
-  - [2.2 Matrix transpose with shared memory](#22-matrix-transpose-with-shared-memory)
-- [3. Constant memory](#3-constant-memory)
-  - [3.1 Introduction](#31-introduction)
-  - [3.2 Case study - 1D stencil](#32-case-study---1d-stencil)
-- [4. Warp shuffle instruction](#4-warp-shuffle-instruction)
-  - [4.1 Introduction](#41-introduction)
-  - [4.2 Warp Shuffle Instruction APIs](#42-warp-shuffle-instruction-apis)
-    - [*\_\_shfl_sync*](#shflsync)
-    - [*\_\_shfl_up_sync*](#shflupsync)
-    - [*\_\_shfl_down_sync*](#shfldownsync)
-    - [*\_\_shfl_xor_sync*](#shflxorsync)
-  - [4.3 Warp shuffle simple demos](#43-warp-shuffle-simple-demos)
+- [1. Shared memory](#1-Shared-memory)
+  - [1.1 Shared memory allocation](#11-Shared-memory-allocation)
+  - [1.2 Shared memory banks and access mode](#12-Shared-memory-banks-and-access-mode)
+    - [Banks](#Banks)
+    - [Bankc conflict](#Bankc-conflict)
+    - [Memory padding](#Memory-padding)
+    - [Access mode configuration](#Access-mode-configuration)
+  - [1.3 Configuring the amount of shared memory](#13-Configuring-the-amount-of-shared-memory)
+  - [1.4 Synchronization](#14-Synchronization)
+    - [Explicit barrier](#Explicit-barrier)
+    - [Memory fence](#Memory-fence)
+    - [Volatile qualifier](#Volatile-qualifier)
+  - [1.5 Case study](#15-Case-study)
+    - [Square shared memory](#Square-shared-memory)
+    - [Rectangular shared memory](#Rectangular-shared-memory)
+- [2. Shared memory application](#2-Shared-memory-application)
+  - [2.1 Parallel reduction with shared memory](#21-Parallel-reduction-with-shared-memory)
+    - [Leveraging shared memory](#Leveraging-shared-memory)
+    - [Loop unrolling](#Loop-unrolling)
+  - [2.2 Matrix transpose with shared memory](#22-Matrix-transpose-with-shared-memory)
+- [3. Constant memory](#3-Constant-memory)
+  - [3.1 Introduction](#31-Introduction)
+  - [3.2 Case study - 1D stencil](#32-Case-study---1D-stencil)
+- [4. Warp shuffle instruction](#4-Warp-shuffle-instruction)
+  - [4.1 Introduction](#41-Introduction)
+  - [4.2 Warp Shuffle Instruction APIs](#42-Warp-Shuffle-Instruction-APIs)
+    - [shfl](#shfl)
+    - [shfl up](#shfl-up)
+    - [shfl down](#shfl-down)
+    - [shfl xor](#shfl-xor)
+  - [4.3 Warp shuffle simple demos](#43-Warp-shuffle-simple-demos)
+  - [4.4 Parallel reduction using warp shuffle](#44-Parallel-reduction-using-warp-shuffle)
 
 ## 1. Shared memory
 
@@ -668,6 +669,8 @@ Generally, the read-only cache is better for scattered reads than the L1 cache, 
 
 ## 4. Warp shuffle instruction  
 
+[Official tutorial - Using CUDA Warp-Level Primitives](https://devblogs.nvidia.com/using-cuda-warp-level-primitives/)  
+
 ### 4.1 Introduction  
 
 1. The shuffle instruction  
@@ -697,7 +700,7 @@ laneID = threadIdx.x % 32
 * For the following functions, *T* can be int, unsigned int, long, unsigned long, long long, unsigned long long, float or double. With the *cuda_fp16.h* header included, *T* can also be *__half* or *__half2*.  
 * For each function, the set of threads that participates in invoking each primitive is specified using a 32-bit *mask*. But what you think of this parameter is probably wrong... [Be sure to read this.](https://devtalk.nvidia.com/default/topic/1044437/cuda-programming-and-performance/what-does-mask-mean-in-warp-shuffle-functions-__shfl_sync-/)   
 
-#### *\_\_shfl_sync*  
+#### shfl  
 
 ```
 T __shfl_sync(unsigned int mask, T var, int srcLane, int width = warpSize);
@@ -707,7 +710,7 @@ This function send *var* from *srcLane* to other threads, and return the value *
 
 e.g *int y = __shfl_sync(0xffffffff, x, 3, 16);* Then threads 0 through 15 would receive the value of x from thread 3, and threads 16 through 31 would receive the value of x from thread 19.  
 
-#### *\_\_shfl_up_sync*  
+#### shfl up  
 
 ```
 T __shfl_up_sync(unsigned int mask, T var, unsigned int delta, int width = warpSize);
@@ -718,7 +721,7 @@ This function calculates the source lane index by subtracting delta from the cal
 
 ![](asset/ch5_6.png)  
 
-#### *\_\_shfl_down_sync*  
+#### shfl down  
 
 ```
 T __shfl_up_sync(unsigned int mask, T var, unsigned int delta, int width = warpSize);
@@ -728,7 +731,7 @@ This is exactly opposite to *\_\_shfl_up_sync*
 
 ![](asset/ch5_7.png)  
 
-#### *\_\_shfl_xor_sync*  
+#### shfl xor  
 
 ```
 T __shfl_xor_sync(unsigned int mask, T var, int laneMask, int width = warpSize);
@@ -743,4 +746,6 @@ This instruction facilitates a butterfly addressing pattern:
 
 [Get the full code here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/simpleShuffle.cu)  
 
-https://devblogs.nvidia.com/using-cuda-warp-level-primitives/
+### 4.4 Parallel reduction using warp shuffle  
+
+[Get the full code here](https://github.com/SaoYan/Learning_CUDA/blob/master/Ch5/parallelReductionShfl.cu)  
